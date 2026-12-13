@@ -1,0 +1,10 @@
+{
+  "type": "rock",
+  "name": "Boulder",
+  "folder": "Nature",
+  "size": [
+    1.8,
+    1.24,
+    1.6
+  ]
+}

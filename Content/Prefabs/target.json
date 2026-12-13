@@ -1,0 +1,10 @@
+{
+  "type": "target",
+  "name": "Training target",
+  "folder": "Gameplay",
+  "size": [
+    0.95,
+    2,
+    0.7
+  ]
+}

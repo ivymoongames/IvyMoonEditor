@@ -1,0 +1,10 @@
+{
+  "type": "beam",
+  "name": "Beam",
+  "folder": "Primitives",
+  "size": [
+    3,
+    0.25,
+    0.25
+  ]
+}

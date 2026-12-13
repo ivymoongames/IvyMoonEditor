@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Frostvale · Ivy Moon Editor</title>
+<link rel="stylesheet" href="Engine/style.css"><link rel="stylesheet" href="Editor/editor.css"></head>
+<body>
+<nav id="bar">
+ <div class="brand"><svg width="30" height="30" viewBox="0 0 32 32"><path fill="#92edcd" d="M24 4A14 14 0 1 0 28 24A13 13 0 0 1 24 4"/><path fill="#92edcd" d="M20 7L22 12L27 14L22 16L20 21L18 16L13 14L18 12Z"/></svg>Ivy Moon</div>
+ <div class="filebar"><button id="files">Project ⌄</button><button id="backEdit" title="Undo · Ctrl Z">↶</button><button id="nextEdit" title="Redo · Ctrl Y">↷</button></div>
+ <div class="transport"><button id="playMode" title="Play / Stop · F5">▶　Play</button><button id="simMode" title="Simulate · F6">Simulate</button><button id="stopMode" hidden>■ Stop</button><button id="simPause" hidden>Ⅱ</button><button id="keep" hidden>Keep changes</button></div>
+ <div class="endbar"><button id="editHelp" title="Controls">?</button><button id="saveScene" title="Ctrl S">Save scene</button></div>
+</nav>
+<div id="workspace">
+<section id="left"><div class="title">Outliner <span id="total"></span></div>
+<input class="search" id="find" placeholder="Search scene" aria-label="Search scene">
+<div id="hierarchy"></div><div id="outlinerDivider" role="separator" tabindex="0" aria-label="Resize Outliner" aria-orientation="vertical" aria-controls="left" aria-valuemin="130" aria-valuemax="640"></div></section>
+<section id="center">
+ <div class="strip"><strong id="mapLabel"></strong><span id="mode"></span><div class="spacer"></div><button id="gridBtn">Grid</button><button id="snapBtn" title="Toggle snapping">Snap</button><select id="inc" aria-label="Grid spacing"><option value=".1">0.1 m</option><option value=".5" selected>0.5 m</option><option value="1">1 m</option></select></div>
+ <div id="view"><canvas id="world"></canvas><canvas id="overlay"></canvas>
+ <div id="tools"><button data-tool="select" title="Select Q">↖</button><button data-tool="move" title="Move W">✥</button><button data-tool="rotate" title="Rotate E">⟳</button><button data-tool="scale" title="Scale R">⤢</button><button id="focus" title="Focus F">⌖</button><button data-tool="landscape">Landscape</button></div>
+ <div id="landscapePanel" hidden>
+  <label>Brush <select id="landscapeBrush"><option value="raise">Raise</option><option value="lower">Lower</option><option value="smooth">Smooth</option><option value="flatten">Flatten</option></select></label>
+  <label>Radius (m) <input id="landscapeRadius" type="range" min="1" max="8" step=".5" value="2.5"></label>
+  <label>Strength <input id="landscapeStrength" type="range" min=".1" max="1" step=".05" value=".4"></label>
+ </div>
+ <div id="hint">RMB + WASD　Fly　 ·　 F　Focus　 ·　 Right click　Play here</div>
+ </div>
+</section>
+<section id="right"><div class="title">Inspector <span id="typeLabel"></span></div><div id="properties"></div></section>
+<section id="library"><div class="strip"><strong>Content</strong><span id="crumb"></span><div class="spacer"></div><input class="search" id="query" placeholder="Search assets" aria-label="Search assets"><button id="addModel">＋ Import GLB</button></div>
+<div class="browse"><div id="folders"></div><div id="assets"></div></div></section>
+</div>
+<div id="bottom"><span>Ivy Moon Editor</span><span id="saveState"></span><span class="spacer"></span><span id="metrics"></span></div>
+<div id="menu" class="popup" hidden>
+<button id="connect">Link project folder…</button>
+<button id="openMap">Open scene file…</button><button id="saveCopy">Export scene JSON</button><button id="renameMap">Save as new scene…</button><button id="factory">Open starter scene</button>
+</div>
+<div id="context" class="popup" hidden><button id="here">▶　Play from here</button><button id="drop">Move selection here</button></div>
+<div id="runtime" hidden><button id="stopPlay">■　Stop　F5</button><button id="eject">Eject　F8</button></div>
+<input hidden type="file" id="mapInput" accept=".json"><input hidden type="file" id="assetInput" accept=".glb">
+<div id="toast" hidden></div>
+<dialog id="help"><button id="closeHelp">Close</button><h2>Scene controls</h2>
+<p>Drag an object along the ground or use its axis and plane handles. Drag the XZ plane handle to hold height. W moves, E rotates, R scales and Q selects. Double-click an asset or drag it into the viewport.</p>
+<p>Ctrl-click (Cmd-click on Mac) to select multiple objects. F2 renames the active object. Drag the Outliner divider to resize it, or focus the divider and use the arrow keys.</p>
+<p>Press F to frame an object, then Alt + left-drag to orbit, including in Landscape. Alt-drag a Move handle to duplicate. Drag Inspector transform values to adjust them, or click to type.</p>
+<p>Hold the right mouse button and use WASD to fly. Q and E change altitude. Middle drag pans. Use the wheel to dolly, F to frame selection, End to ground it, Ctrl D to duplicate and Delete to remove.</p>
+<p>F5 plays. F6 simulates. F8 switches between controlling the Viking and editing the live scene. Stop restores the edit layout. Keep changes copies the entire live layout, including actor positions. F1 opens tuning during Play.</p>
+<p>Ctrl S saves a scene. Link the editor project folder in Project to write directly to Content. Without a linked folder, Save downloads a JSON file. Layout recovery stays in this browser.</p></dialog>
+
+<header><div class="crest">ᛉ</div><div><small>IVY MOON &nbsp; / &nbsp; PLAYGROUND &nbsp; 0.3</small><h1>Ivy Moon Editor</h1></div></header>
+<div id="stats"></div><div id="target"><small>Training target</small><div><i></i></div></div>
+<div id="feedback"></div><div id="status"></div>
+<footer><span id="guide"></span><button id="toggle">F1 &nbsp; Designer</button></footer>
+<aside hidden>
+<div class="row"><b>Designer</b><small id="saved"></small><button id="close">✕</button></div>
+<div class="row"><button id="pause">Pause</button><button id="step">Step 1/60</button><button id="reset">Reset scene</button></div>
+<div class="row"><select id="presets"></select><button id="load">Load</button><button id="undo">Undo</button><button id="redo">Redo</button></div>
+<div class="row"><input id="name" placeholder="Name this tuning" maxlength="40"><button id="save">Save preset</button></div>
+<div class="row"><button id="test">Test heavy</button><button id="dummy">Reset target</button><button id="defaults">Defaults</button></div>
+<div class="row"><button id="export">Export tuning</button><button id="import">Import JSON</button><input hidden type="file" id="file" accept=".json"></div>
+<div class="row"><button id="modelOpen">Open GLB</button><input id="modelFile" type="file" accept=".glb" hidden><button id="modelReset">Viking</button></div>
+<div class="row"><button id="inspectHero">F2 · Inspect character</button><button id="spinHero">Turntable</button></div><div id="modelInfo"></div><div class="row"><span>Animation</span><select id="clip"></select></div>
+<div id="groups"></div>
+</aside>
+<script>window.onerror=(m,s,l)=>document.querySelector('#feedback').textContent=m+' · '+l</script>
+<script src="Engine/inspector.js"></script><script src="Engine/renderer.js"></script><script src="Engine/valley.js"></script><script src="Engine/actors.js"></script><script src="Engine/bundled.js"></script><script src="Engine/rig.js"></script><script src="Engine/play.js"></script><script src="Content/catalog.js"></script><script src="Editor/scene.js"></script><script src="Editor/ui.js"></script><script src="Editor/landscape.js"></script><script src="Editor/viewport.js"></script><script src="Tests/qa.js"></script></body></html>

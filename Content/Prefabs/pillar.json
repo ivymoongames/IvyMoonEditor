@@ -1,0 +1,10 @@
+{
+  "type": "pillar",
+  "name": "Cylinder",
+  "folder": "Primitives",
+  "size": [
+    1,
+    1,
+    1
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "type": "block",
+  "name": "Block",
+  "folder": "Primitives",
+  "size": [
+    1,
+    1,
+    1
+  ]
+}
