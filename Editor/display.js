@@ -45,6 +45,7 @@ function captureGame(){
  try{canvas.requestPointerLock()?.catch(()=>toast('Mouse lock unavailable Â· hold RMB to look'))}catch{toast('Use RMB to look')}
 }
 function releaseGame(){
+ window.ivyTouch?.reset();
  keys.clear();axes.fill(0);drag=false;held.clear();
  if(document.pointerLockElement===canvas)document.exitPointerLock()
 }
@@ -71,6 +72,7 @@ document.addEventListener('pointerlockerror',()=>toast('Mouse lock unavailable Â
 window.addEventListener('blur',()=>{if(playPrefs.blur)suspendPlay()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playPrefs.blur)suspendPlay()});
 function displayModeChanged(previous,to){
+ window.ivyTouch?.modeChanged();
  $('#resumeGame').hidden=true;
  document.body.classList.toggle('hideGamePointer',to==='play'&&playPrefs.hide);
  $('#menu').hidden=$('#context').hidden=true;

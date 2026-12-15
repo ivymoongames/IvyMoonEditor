@@ -270,12 +270,12 @@ function setupWorkspace(){
  $('#editHelp').onclick=$('#introTab').onclick=()=>openHelp(true);
  $('#keysTab').onclick=()=>openHelp(false);
  $('#showCube').onclick=()=>{
-  $('#help').close();maximizeView(false);clearIsolation();folder='All assets';
+  $('#help').close();maximizeView(false);window.ivyTouch?.panel('library');clearIsolation();folder='All assets';
   if(!spawn('landscape')||!spawn('player')){
    if(!confirm('Open a practice scene with ground and a player? Undo returns to your previous scene.'))return;
    openScene(animationLab());frameLab()
   }
-  setTool('move');$('#query').value='Cube';library();toast('Drag the cube from Content onto the ground.')
+  setTool('move');$('#query').value='Cube';library();toast(document.body.classList.contains('touchUI')?'Tap Cube to place it in the scene.':'Drag the cube from Content onto the ground.')
  };
  window.workspaceReady=true;
  $('#commands').onclick=showCommands;$('#recovery').onclick=showRecovery;

@@ -283,3 +283,74 @@ dialog::backdrop{background:rgba(5,10,17,.55)}
 
 
 @media(max-width:1120px){#editHelp span{display:none}}
+
+/* Touch workspace. Drawers overlay the scene so toggling them keeps the camera stable. */
+#touchDock,#touchPlay,#touchHelp{display:none}
+.touchUI #touchHelp{display:block}
+.touchUI{--top:46px;--foot:48px;--left:128px;overscroll-behavior:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.touchUI button{touch-action:manipulation}
+.touchUI:not(.playing) #workspace{display:flex;height:calc(100dvh - var(--top) - var(--foot))}
+.touchUI #center{flex:1}
+.touchUI:not(.playing) :is(#left,#right,#library,#bottom,#hint,#viewportMax,#outlinerDivider,#center>.strip){display:none}
+.touchUI:not(.playing) :is(#left,#right,#library){
+ position:fixed;inset:var(--top) auto var(--foot) 0;z-index:6;width:min(330px,88vw);box-shadow:0 0 24px #0008;border:1px solid var(--edge)
+}
+.touchUI:not(.playing) #right{left:auto;right:0}
+.touchUI:not(.playing) #library{width:min(600px,95vw)}
+.touchUI:not(.playing)[data-panel=left] #left,.touchUI:not(.playing)[data-panel=right] #right,
+.touchUI:not(.playing)[data-panel=library] #library,.touchUI:not(.playing)[data-panel=viewOptions] #center>.strip{display:flex}
+.touchUI #center>.strip{position:absolute;inset:var(--top) 0 auto;z-index:5;background:var(--bg);height:46px;overflow:auto}
+.touchUI #center>.strip>*{flex:none}
+.touchUI #center>.strip :is(#mapLabel,#mode,.spacer){display:none}
+.touchUI:not(.playing) #touchDock{display:flex;height:var(--foot);gap:3px;padding:4px;background:#131a22;border-top:1px solid var(--edge)}
+.touchUI #touchDock button{flex:1;padding:0 3px;font-size:13px;border-color:transparent}
+.touchUI #tools{left:6px;top:6px;max-width:calc(100% - 12px);overflow-x:auto}
+.touchUI #tools button{min-width:38px;height:36px}
+.touchUI :is(#landscapePanel,#foliagePanel){top:54px;max-height:calc(100% - 60px);overflow:auto;left:6px}
+.touchUI.touchOrbit :is(#landscapePanel,#foliagePanel){display:none}
+.touchUI #menu{max-height:calc(100dvh - 54px);overflow:auto;left:5px}
+.touchUI #hierarchy button,.touchUI #folders button,.touchUI #bar button{min-height:34px}
+.touchUI #bar{gap:4px;overflow-x:auto;scrollbar-width:none}
+.touchUI #bar .transport{position:static;transform:none;margin:auto}
+.touchUI #bar :is(.filebar,.endbar,.transport){gap:3px}
+.touchUI #bar .endbar{margin-left:0}
+.touchUI #bar #editHelp{min-width:33px}
+.touchUI #bar #backEdit,.touchUI #bar #nextEdit{display:inline-block}
+.touchUI #bar #commands{font-size:18px}
+.touchUI :is(dialog,#help){max-height:90dvh;max-width:96vw;overflow:auto}
+.touchUI.playing :is(#workspace,#center,#view){height:100dvh}
+.touchUI.playing:not(.edit) #touchPlay{display:block;position:fixed;inset:0;pointer-events:none;z-index:2}
+.touchUI.playing :is(header,footer,#stats){display:none}
+.touchUI.playing #runtime{top:5px;gap:4px;z-index:4}
+.touchUI.playing #runtime button{min-height:34px}
+.touchUI.playing #abilityHud{left:50%;transform:translateX(-50%);bottom:5px;max-width:calc(100% - 355px);width:max-content;white-space:normal;padding:5px;font:11px 'Segoe UI',sans-serif}
+#touchStick,#touchActions button{touch-action:none;pointer-events:auto;background:#0b202cc9;border:1px solid #bceadd99;color:white;box-shadow:0 2px 9px #06121a42}
+#touchStick{position:absolute;left:5vw;bottom:7dvh;width:clamp(96px,31dvh,142px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:#0b202c66}
+#touchStick span{width:41%;aspect-ratio:1;background:#a9f2dcbd;border-radius:50%;border:1px solid #fff9;pointer-events:none}
+#touchActions{position:absolute;bottom:5dvh;right:3vw;display:grid;grid-template-columns:repeat(2,clamp(60px,10vw,82px));gap:7px}
+#touchActions button{height:clamp(43px,12dvh,60px);padding:3px;border-radius:20px;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+#touchActions button:last-child,#touchActions button:active{background:#235c51ed;color:#c1ffe9}
+@media(max-width:650px){
+ .touchUI #bar :is(.brand,#commands,#simMode,#nextEdit,#fullEditor){display:none}
+ .touchUI #bar #saveScene{padding:4px}
+ .touchUI #bar #files{padding:4px}
+ .touchUI #library .strip{overflow:auto}
+ .touchUI #folders{width:100px}
+ .touchUI #query{width:120px}
+ .touchUI.playing #abilityHud{bottom:auto;top:44px;max-width:94vw}
+ .touchUI #feedback{font-size:14px}
+ .touchUI #touchDock button{font-size:12px}
+}
+
+#touchCollapse,#touchRestart{display:none}
+.touchUI #touchCollapse,.touchUI #touchRestart{display:block}
+.touchUI #tools #touchCollapse{font:12px 'Segoe UI',sans-serif;color:var(--mint);order:-1}
+.touchUI.touchQuiet #tools button:not(#touchCollapse),.touchUI.touchQuiet :is(#landscapePanel,#foliagePanel){display:none}
+.touchUI #toast{pointer-events:none;bottom:54px}
+.touchUI #touchPause{position:absolute;top:6px;left:6px;pointer-events:auto;background:#111921c9;min-height:34px}
+.touchUI #firstSteps>ol li:not(:first-child),.touchUI #firstSteps>ol li p,.touchUI #firstSteps>p:last-child{display:none}
+.touchUI #firstSteps>ol li:first-child strong{display:block;margin-bottom:6px}
+.touchUI #runtime{max-width:calc(100vw - 135px);overflow:auto}
+.touchUI #runtime button{font-size:11px;padding:5px}
+.touchUI #touchActions{max-height:calc(100dvh - 55px);overflow:auto}
+.touchUI #touchActions button{font-size:12px}

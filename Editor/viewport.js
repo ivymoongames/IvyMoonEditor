@@ -248,11 +248,12 @@ overlay.onwheel=e=>{
  }
  if(parallel){lens.width=clamp(lens.width*Math.exp(e.deltaY*.001),.1,220);revision++;return}orbitPivot=null;cam=add(cam,mul(ray(...screen(e)),clamp(-e.deltaY*.012,-4,4)))};
 function nearest([x,y]){
- const uniform=handles.find(h=>h.uniform&&hypot(h.pt[0]-x,h.pt[1]-y)<=9);
+ const touchTarget=document.body.classList.contains('touchUI');
+ const uniform=handles.find(h=>h.uniform&&hypot(h.pt[0]-x,h.pt[1]-y)<=(touchTarget?16:9));
  if(uniform)return uniform;
  const plane=handles.find(h=>h.polygon&&ctx.isPointInPath(h.polygon,x,y));
  if(plane)return plane;
- let dist=11,found;
+ let dist=touchTarget?18:11,found;
  for(const h of handles){
  if(h.polygon)continue;
  const n=hypot(h.pt[0]-x,h.pt[1]-y);
@@ -419,9 +420,9 @@ function finish(e){
 }
 overlay.onpointerup=overlay.onpointercancel=finish;
 overlay.onlostpointercapture=e=>{if(!e.buttons)finish(e)};
-window.addEventListener('pointermove',e=>{if(gesture&&e.target!==overlay)overlay.onpointermove(e)},true);
-window.addEventListener('pointerup',e=>{if(gesture&&e.target!==overlay)finish(e)},true);
-window.addEventListener('pointercancel',e=>{if(gesture&&e.target!==overlay)finish(e)},true);
+window.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'&&gesture&&e.target!==overlay)overlay.onpointermove(e)},true);
+window.addEventListener('pointerup',e=>{if(e.pointerType!=='touch'&&gesture&&e.target!==overlay)finish(e)},true);
+window.addEventListener('pointercancel',e=>{if(e.pointerType!=='touch'&&gesture&&e.target!==overlay)finish(e)},true);
 overlay.onpointerleave=()=>{if(tool==='foliage'){folHover=null;editorFrame()}if(tool==='landscape'&&!gesture){lastLandscapePoint=null;updateLandscapeHover(null)}};
 window.addEventListener('blur',()=>finish());
 $('#here').onclick=()=>switchMode('play',false,contextPoint);

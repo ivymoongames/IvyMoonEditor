@@ -39,7 +39,7 @@ window.onkeydown=e=>{
 };
 window.onkeyup=e=>keys.delete(e.code);window.onblur=()=>{keys.clear();drag=false};
 canvas.oncontextmenu=e=>e.preventDefault();
-canvas.onpointerdown=e=>{if(paused||editing)return;document.activeElement.blur();padMode=false;if(e.button===0)strike('light');if(e.button===1)strike('heavy');if(e.button===2&&document.pointerLockElement!==canvas){drag=true;canvas.setPointerCapture(e.pointerId)}};
+canvas.onpointerdown=e=>{if(e.pointerType==='touch'||paused||editing)return;document.activeElement.blur();padMode=false;if(e.button===0)strike('light');if(e.button===1)strike('heavy');if(e.button===2&&document.pointerLockElement!==canvas){drag=true;canvas.setPointerCapture(e.pointerId)}};
 canvas.onpointerup=canvas.onlostpointercapture=()=>drag=false;
 function look(dx,dy){if(portrait){portraitYaw-=dx;portraitPitch=clamp(portraitPitch-dy,-1,.49);return}
  if(!locked){yaw-=dx*p.look;pitch=clamp(pitch-dy*p.look,-1.04,.46)}}
@@ -47,6 +47,7 @@ canvas.onpointermove=e=>{if(!paused&&!editing&&drag&&document.pointerLockElement
 document.addEventListener('mousemove',e=>{
  if(mode==='play'&&!paused&&!editing&&document.pointerLockElement===canvas)look(e.movementX*.004,e.movementY*.004)
 });
+const touchMove=[0,0];
 let pressed=[],axes=[0,0,0,0],nav=-1;
 function navigate(i){
  const items=[...document.querySelectorAll('aside button,aside summary,aside input[type=range],aside select')].filter(el=>el.offsetWidth&&!el.disabled);
@@ -84,7 +85,7 @@ function simulate(dt){
  if(!spawn('player'))return;
  if(distance()>10)locked=false;
  if(locked){yaw+=delta(yaw,aim())*(1-exp(-8*dt));pitch+=(-.34-pitch)*(1-exp(-6*dt))}
- let x=keyAxis('KeyD','KeyA')+axes[0],z=keyAxis('KeyW','KeyS')-axes[1],amount=hypot(x,z);
+ let x=keyAxis('KeyD','KeyA')+axes[0]+touchMove[0],z=keyAxis('KeyW','KeyS')-axes[1]-touchMove[1],amount=hypot(x,z);
  if(portrait||!healthOf(spawn('player'))){x=z=amount=0}
  let wish=add(mul(right(yaw),x),mul(front(yaw),z)),v=mul(wish,p.speed*abilitySpeed(spawn('player'))*(attack ? .17 : 1)/Math.max(1,amount));
  let diff=sub(v,velocity);velocity=add(velocity,mul(unit(diff),Math.min(hypot(...diff),(amount?p.accel:p.brake)*dt)));
