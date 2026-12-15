@@ -1,21 +1,40 @@
 'use strict';
-const hero=[0,0,4],enemy=[1.75,0,.05];
-let yaw=0,facing=0,pitch=-.195,time=0,gait=0,pace=0,attack=null,hp=100,hit=0,kick=0,dead=0;
+const hero=[0,0,4];
+let enemy=[10000,0,10000];
+let yaw=0,facing=0,pitch=-.195,time=0,pace=0,attack=null,hp=0,kick=0,dead=0;
 function local(o,yaw){
  const r=right(yaw),f=front(yaw);
  return (x,y,z)=>[o[0]+r[0]*x+f[0]*z,o[1]+y,o[2]+r[2]*x+f[2]*z]
 }
-function shade(o){
- let y=floorAt(o[0],o[2],o[1])+.012;
- rod([o[0],y-.006,o[2]],[o[0],y,o[2]],.43,.42,0x60788f,13)
+
+function drawPlayer(dt){
+ const player=spawn('player'),base=local(hero,facing);
+ const fall=animatorState(player).death||0;
+ const at=fall&&!motionClip(player,'death')?fallenPose(base,fall):base;
+ const mount=drawAnimatedActor(player,at,{
+  airborne:!grounded,verticalSpeed:vy,body:p.body,flip:p.reverse>.5?-1:1,
+  preview:rig.clips[+$('#clip').value],previewTime:paused?p.scrub:previewClock
+ });
+ if(mount)game.draw?.(mount,dt)
 }
-function drawViking(){
- if(ground(hero[0],hero[2])>.001||floorAt(hero[0],hero[2],hero[1])>.01)shade(hero);
- animateHero(local(hero,facing))
+function fallenPose(base,fall,hit=0){
+ const angle=fall*1.52+.14*hit,c=cos(angle),s=sin(angle);
+ return (x,y,z)=>base(x,y*c-z*s+.16*fall,y*s+z*c)
 }
-function drawTarget(){
- if(enemy[1]>.05)shade(enemy);let c=hit>0?0xffdfb2:0x973729;
- function pt(x,y,z){let a=dead*1.52+.14*hit,z2=-z;return local(enemy,spawn("target").rot[1]*PI/180)(x,y*cos(a)+z2*sin(a)+.16*dead,y*sin(a)-z2*cos(a))}
+function drawEnemy(n){
+ const {o,pos:enemy,brain,hit,dead}=n;
+ const heading=mode!=='edit'&&o.components.agent?.enabled?brain.heading:o.rot[1]*PI/180;
+
+ // Navigation heading points along +Z. The character rig faces local -Z in world space.
+ const base=local(enemy,heading+PI);
+ const animated=dead&&o.components.skeletal.source!=='Training thrall'&&motionClip(o,'death');
+ const at=fallenPose(base,animated?0:dead,hit);
+ if(o.components.skeletal.source==='Training thrall')return thrall(at,hit);
+ drawAnimatedActor(o,at,{flash:hit>0})
+}
+function thrall(at,hit){
+ let c=hit>0?0xffdfb2:0x973729;
+ const pt=(x,y,z)=>at(-x,y,z);
  for(let s of [-1,1]){
  rod(pt(.16*s,.8,0),pt(.23*s,.08,0),.125,.09,wood);
  rod(pt(.29*s,1.35,0),pt(.55*s,.92,.12),.14,.092,wood)
