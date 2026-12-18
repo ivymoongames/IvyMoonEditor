@@ -16,6 +16,13 @@ function secondWindAsset(walk,run){
    effect:'Restore stamina',amount:12,duration:.5,grant:'Recovery.Step'}}
 }
 function installStarterPrefabs(){
+ // Bundle the authored starter assemblies once. Local library edits must
+ // never mutate the factory map or its saved inheritance baselines.
+ for(const root of frostvale.objects){
+  if(!root.prefabLink)continue;
+  registerTemplate({name:root.prefab,assetId:root.prefabLink.id,version:3,
+   type:root.type,members:copy(root.prefabLink.base)})
+ }
  const mannequin=entity('target');
  mannequin.id='mannequin-root';mannequin.name='NPC_Mannequin';
  installCharacter(mannequin,false,true);

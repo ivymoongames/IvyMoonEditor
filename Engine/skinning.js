@@ -71,6 +71,7 @@ function queueSkin(actor,model,pose,at,scale,flip,tint,flash){
  const axis=(x,y,z)=>sub(at(x,y-scale*model.min,z),origin);
  const world=new Float32Array([...axis(scale*flip,0,0),0,...axis(0,scale,0),0,...axis(0,0,scale*flip),0,...origin,1]);
  const color=flash?[1,223/255,178/255,1]:tint===null?[1,1,1,0]:[(tint>>16)/255,((tint>>8)&255)/255,(tint&255)/255,0];
+ const coat=surfaceTracks.coating(actor);
  let palettes=skinPalettes.get(actor);
  if(!palettes){palettes=new Map();skinPalettes.set(actor,palettes)}
  gl.activeTexture(gl.TEXTURE0+11);
@@ -83,12 +84,14 @@ function queueSkin(actor,model,pose,at,scale,flip,tint,flash){
    const texture=gl.createTexture();
    gl.bindTexture(gl.TEXTURE_2D,texture);
    gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA32F,4,n);
+   textureBudget.allocate(texture,4,n,1,16);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
    palette={texture,data:new Float32Array(n*16)};palettes.set(key,palette)
   }
-  if(palette.frame!==skinFrame){
-   palette.frame=skinFrame;
+  palette.frame=skinFrame;
+  if(palette.lastPose!==pose){
+   palette.lastPose=pose;
    if(mesh.skin)mesh.skin.joints.forEach((joint,i)=>{
     palette.data.set(product(pose[joint],mesh.bind?.[i]||identity),i*16)
    });
@@ -98,7 +101,7 @@ function queueSkin(actor,model,pose,at,scale,flip,tint,flash){
    skinUploadBytes+=palette.data.byteLength
   }
   const geometry=geometryForSkin(mesh);
-  skinDraws.push({geometry,world,color,texture:palette.texture});
+  skinDraws.push({geometry,world,color,coat,texture:palette.texture});
   skinVertices+=geometry.count
  }
  gl.activeTexture(gl.TEXTURE0)
@@ -112,7 +115,7 @@ function releaseUnusedSkins(){
  }
  for(const [actor,palettes] of skinPalettes){
   for(const [key,palette] of palettes)if(palette.frame!==skinFrame){
-   gl.deleteTexture(palette.texture);palettes.delete(key)
+   textureBudget.release(palette.texture);gl.deleteTexture(palette.texture);palettes.delete(key)
   }
   if(!palettes.size)skinPalettes.delete(actor)
  }
@@ -122,14 +125,18 @@ function drawSkins(shader,restoreVAO=null){
  let u=skinBindings.get(shader);
  if(!u){
   const loc=name=>gl.getUniformLocation(shader,name);
-  u={enabled:loc('skinned'),palette:loc('jointPalette'),world:loc('actorWorld'),color:loc('actorTint')};
+  u={enabled:loc('skinned'),palette:loc('jointPalette'),world:loc('actorWorld'),color:loc('actorTint'),coat:loc('actorCoat'),tint:loc('coatTint')};
   skinBindings.set(shader,u);gl.uniform1i(u.palette,11)
  }
  gl.uniform1i(u.enabled,1);gl.activeTexture(gl.TEXTURE0+11);
- for(const {geometry:g,texture,world,color} of skinDraws){
+ for(const {geometry:g,texture,world,color,coat} of skinDraws){
   gl.bindVertexArray(g.vao);gl.bindTexture(gl.TEXTURE_2D,texture);
   gl.uniformMatrix4fv(u.world,false,world);
   if(u.color)gl.uniform4fv(u.color,color);
+  if(u.coat){
+   gl.uniform3f(u.coat,coat?.base||0,coat?.line||0,coat?.amount||0);
+   if(coat)gl.uniform3fv(u.tint,coat.tint)
+  }
   if(g.indices)gl.drawElements(gl.TRIANGLES,g.count,gl.UNSIGNED_INT,0);
   else gl.drawArrays(gl.TRIANGLES,0,g.count)
  }

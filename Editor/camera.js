@@ -47,6 +47,34 @@ function alignView(name,p=viewCenter(),width){
  if(sides[name])[az,el]=sides[name];
  orbitPivot=p;cam=sub(p,mul(editorCamera()[1],lens.depth));revision++
 }
+function showStartupProfile(){
+ const dialog=document.createElement('dialog');
+ dialog.id='startupReport';dialog.setAttribute('aria-labelledby','startupTitle');
+ control(dialog,'h2','Startup profiler').id='startupTitle';
+ const actions=control(dialog,'div','');
+ const report=()=>meshResidency.report()+'\n\n'+startupProfile.report();
+ const output=control(dialog,'pre',report());
+ output.tabIndex=0;
+ const status=control(dialog,'small','This page load only · milliseconds');
+ status.setAttribute('role','status');
+ action(actions,'Refresh',()=>{output.textContent=report();status.textContent='Updated'});
+ action(actions,'Release unused meshes',()=>{
+  const count=meshResidency.trim();
+  output.textContent=report();status.textContent=count+' released · scene references and edits kept'
+ });
+ action(actions,'Copy report',async()=>{
+  try{
+   await navigator.clipboard.writeText(output.textContent);
+   status.textContent='Report copied'
+  }catch{
+   window.getSelection().selectAllChildren(output);
+   status.textContent='Report selected · use Ctrl+C or Cmd+C'
+  }
+ });
+ action(actions,'Close',()=>dialog.close());
+ dialog.onclose=()=>dialog.remove();
+ document.body.append(dialog);dialog.showModal()
+}
 function frameWorld(){
  const w=(terrainExtent()||30)*1.12*Math.max(1,overlay.width/overlay.height);
  if(lens.view==='Perspective'){lens.width=w*1.5;perspectiveAt([0,0,0],az,el)}
@@ -86,6 +114,7 @@ panel.addEventListener('beforetoggle',e=>{
   input.onchange=()=>{if(k==='navigation')navOverlay=input.checked;else if(k==='grid')$('#gridBtn').click();else guides[k]=input.checked;if(input.checked&&['hideMesh','boneNames'].includes(k)){guides.skeleton=true;g.querySelector('input').checked=true}revision++};
   l.append(input,' '+(({xray:'X-ray bones',boneNames:'Bone names',hideMesh:'Hide mesh'})[k]|| (k==='navigation'?'Navigation · P':k==='stats'?'Profiler · F3':k[0].toUpperCase()+k.slice(1))));g.append(l)
  }
+ button('Startup profiler',showStartupProfile).title='Shift+F3 · Show this page load';
  g=group('Bookmarks');
  for(let i=1;i<=3;i++){
   const key=mapKey+'.view.'+scene.name+'.'+i;

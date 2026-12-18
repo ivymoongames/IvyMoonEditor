@@ -1,8 +1,69 @@
 'use strict';
+// One navigation per page. Capture only startup spans, even with F3 closed.
+const startupProfile=(()=>{
+ const now=()=>performance.now(),firstScript=now(),rows=[];
+ let loaded,frameStart,submitted,nextFrame,mark;
+ const span=(label,waiting=false)=>{
+  const row={label,start:now(),waiting};rows.push(row);
+  return (state='')=>{row.end=now();row.state=state}
+ };
+ window.addEventListener('load',()=>{loaded=now()},{once:true});
+ function firstDraw(){
+  frameStart=mark=now()
+ }
+ function stage(label){
+  rows.push({label,start:mark,end:now()});mark=rows[rows.length-1].end
+ }
+ function finish(){
+  submitted=now();
+  startupDiagnostics.finish();
+  requestAnimationFrame(()=>{nextFrame=now()})
+ }
+ function report(){
+  const ms=n=>n==null?'pending':n.toFixed(1)+' ms';
+  const lines=['FROM NAVIGATION START',
+   'Engine entry        '+ms(firstScript),
+   'Window load         '+ms(loaded),
+   'First frame start   '+ms(frameStart),
+   'Frame submitted     '+ms(submitted),
+   'Next frame callback '+ms(nextFrame),
+   'First frame work    '+ms(submitted==null?null:submitted-frameStart)];
+  const completed=rows.filter(r=>r.end!=null);
+  if(submitted!=null){
+   // Rows are in start order. Count overlapping spans just once.
+   let cursor=firstScript,gaps=0;
+   for(const r of rows){
+    if(r.waiting)continue;
+    if(r.start>=submitted)break;
+    gaps+=Math.max(0,r.start-cursor);
+    cursor=Math.max(cursor,Math.min(submitted,r.end??submitted))
+   }
+   lines.push('Unmarked after entry '+ms(gaps+submitted-cursor));
+   lines.push('Tracked work ended   '+(completed.length===rows.length?ms(Math.max(submitted,...completed.map(r=>r.end))):'pending'))
+  }
+  const slow=completed.filter(r=>!r.waiting).sort((a,b)=>(b.end-b.start)-(a.end-a.start))[0];
+  if(slow)lines.push('','Longest measured span · '+slow.label+' · '+ms(slow.end-slow.start));
+  lines.push('','START       ELAPSED     STAGE');
+  for(const r of rows)lines.push(ms(r.start).padEnd(12)+ms(r.end==null?null:r.end-r.start).padEnd(12)+r.label+(r.state?' · '+r.state:''));
+  const cutoff=Math.max(nextFrame??now(),...completed.map(r=>r.end));
+  const scripts=performance.getEntriesByType('resource').filter(r=>r.initiatorType==='script'&&r.startTime<=cutoff&&r.responseEnd<=cutoff);
+  lines.push('',scripts.length?'SCRIPT REQUESTS · '+scripts.length+' recorded · longest first':'SCRIPT REQUESTS · no timings exposed by browser');
+  for(const r of scripts.sort((a,b)=>b.duration-a.duration).slice(0,6)){
+   const name=/^(data|blob):/i.test(r.name)?'embedded script':r.name.split(/[?#]/)[0].split('/').pop();
+   lines.push(ms(r.duration).padEnd(12)+(r.encodedBodySize?Math.round(r.encodedBodySize/1024)+' KiB':'—').padEnd(12)+(name||'script').slice(0,60))
+  }
+  lines.push('','Elapsed spans can overlap. Refresh for pending work.',
+   'Requests exclude script execution. Sizes may be unavailable.',
+   'Frame submission excludes GPU completion and display latency.');
+  return lines.join('\n')
+ }
+ return {span,firstDraw,stage,finish,report,get first(){return submitted==null},get elapsed(){return submitted}}
+})();
 const $=s=>document.querySelector(s), clamp=(x,l,h)=>Math.max(l,Math.min(h,x));
-const game=window.ivyGame||{name:'Ivy Moon',character:'Viking'};
+const game=window.ivyGame||{name:window.ivyManifest?.name||'Ivy Moon',character:'Viking'};
 const projectId=new URLSearchParams(location.search).get('project');
-const storageScope=window.ivyGame?'':'.'+(/^[a-z0-9-]{1,64}$/i.test(projectId||'')?projectId:'starter');
+// Preserve legacy hooks' unscoped saves unless the project opts in.
+const storageScope=window.ivyGame&&!window.ivyManifest?.scopedStorage?'':window.ivyManifest?'.'+window.ivyManifest.id:'.'+(/^[a-z0-9-]{1,64}$/i.test(projectId||'')?projectId:'starter');
 const schema={
  Character:{body:['Body scale',1,.65,1.45,.01],reverse:['Flip GLB',0,0,1,1],cadence:['Clip rate',1,.2,2,.05],scrub:['Paused pose',.5,0,1,.01]},
  Movement:{speed:['Run m/s',5,1,12,.1],accel:['Acceleration',22,1,90,1],brake:['Braking',28,1,100,1],turn:['Turn response',14,1,45,1],jump:['Jump m/s',6,2,12,.1],gravity:['Gravity',18,5,40,.5]},

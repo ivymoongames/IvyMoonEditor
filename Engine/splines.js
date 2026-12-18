@@ -98,7 +98,7 @@ function drawRouteNumbers(points,position){
  });
  ctx.restore()
 }
-function curveInspector(o,wrap){
+function terrainSplineInspector(o,wrap){
  control(wrap,'p',o.points.length+' points · Click terrain to extend. Drag a point to move it. Shift-click a point to remove it.');
  action(wrap,tool==='spline'?'Finish editing':'Edit points',()=>{setTool(tool==='spline'?'move':'spline');properties()});
  action(wrap,'Reverse direction',()=>mutate(()=>{remapPointPauses(o);o.points.reverse();o.pos=onSurface(o.points[0])}))
@@ -128,7 +128,84 @@ function editCurvePoint(pt,remove){
  return true
 }
 function dragCurvePoint(g,pt){
+ if(g.motion)return dragMotionPoint(g,pt);
  const p=floorRay(pt);if(!p||g.o.locked)return;
  const old=g.o.points[g.index];g.o.points[g.index]=[p[0],p[2]];if(!acceptCurveChange()){g.o.points[g.index]=old;return}if(!g.index)g.o.pos=p;
  g.moved=true;rebuild()
 }
+
+// Motion paths live in object space, independent of terrain or landscape bounds.
+componentSchema.motionSpline={};
+componentSchema.splineFollower={};
+const motionSpline=(()=>{
+ const cache=new WeakMap();
+ const vector=v=>Array.isArray(v)&&v.length===3&&v.every(n=>Number.isFinite(n)&&Math.abs(n)<=100000);
+ function validate(o,key,c){
+  if(actor(o)||worldObject(o)||lightingObject(o)||o.components.motionSpline&&o.components.splineFollower)
+   throw Error('Motion paths and followers require separate props');
+  if(typeof c.enabled!=='boolean')throw Error('Invalid spline state');
+  if(key==='splineFollower'){
+   if(c.path!==''&&!safeName(c.path)||!vector(c.offset)||!Number.isFinite(c.progress)||Math.abs(c.progress)>1e5||
+    typeof c.reverse!=='boolean'||typeof c.align!=='boolean')throw Error('Invalid Spline Follower');
+   return
+  }
+  if(!Array.isArray(c.points)||c.points.length<(c.closed?3:2)||c.points.length>128||
+   !c.points.every(k=>k&&vector(k.p)&&vector(k.left)&&vector(k.right))||
+   typeof c.closed!=='boolean'||typeof c.smooth!=='boolean'||typeof c.guide!=='boolean')
+   throw Error('Invalid Motion Spline')
+ }
+ function arc(radius=3,degrees=360,count=8){
+  const closed=degrees===360,step=degrees*PI/180/count,length=4*radius*Math.tan(step/4)/3;
+  return Array.from({length:count+(closed?0:1)},(_,i)=>{
+   const a=step*i,right=[-sin(a)*length,0,cos(a)*length];
+   return {p:[radius*cos(a),0,radius*sin(a)],left:mul(right,-1),right}
+  })
+ }
+ function create(){return {enabled:true,closed:true,smooth:true,guide:true,points:arc()}}
+ function local(o,p){
+  const d=sub(p,o.pos);
+  return axesFor(o.rot).map((axis,i)=>dot(axis,d)/o.scale[i])
+ }
+ function segment(c,i,t){
+  const a=c.points[i],b=c.points[(i+1)%c.points.length];
+  if(!c.smooth)return mix(a.p,b.p,t);
+  const u=1-t;
+  return add(mix(a.p,b.p,t*t*(3-2*t)),mul(add(mul(a.right,u),mul(b.left,t)),3*t*u))
+ }
+ // Tabulate world distances once per geometry/scale change. Translation and rotation
+ // never change distance, so moving a parent needs no resampling.
+ function table(o){
+  const c=o.components.motionSpline,key=[...o.scale,c.closed,c.smooth].join(',');
+  const saved=cache.get(c);
+  if(saved?.key===key&&saved.source===c.points)return saved;
+  const points=[c.points[0].p],dist=[0],steps=c.smooth?32:1;
+  let length=0;
+  for(let i=0;i<c.points.length-(c.closed?0:1);i++)for(let j=1;j<=steps;j++){
+   const p=segment(c,i,j/steps);
+   length+=hypot(...sub(p,points.at(-1)).map((v,k)=>v*o.scale[k]));
+   points.push(p);dist.push(length)
+  }
+  const result={key,points,dist,length,steps,source:c.points};
+  cache.set(c,result);return result
+ }
+ function point(o,progress){
+  const c=o.components.motionSpline,{dist,length,steps}=table(o);
+  const d=(c.closed?progress-Math.floor(progress):clamp(progress,0,1))*length;
+  let lo=0,hi=dist.length-1;
+  while(hi-lo>1){
+   const mid=(hi+lo)>>1;
+   if(dist[mid]<=d)lo=mid;else hi=mid
+  }
+  const t=(d-dist[lo])/(dist[hi]-dist[lo]||1);
+  return transform(o,segment(c,Math.floor(lo/steps),(lo%steps+t)/steps))
+ }
+ function follow(pose,path,f){
+  const t=f.reverse?1-f.progress:f.progress;
+  pose.pos=add(point(path,t),f.offset);
+  if(!f.align)return;
+  const [x,y,z]=mul(sub(point(path,t+.0001),point(path,t-.0001)),f.reverse?-1:1);
+  if(hypot(x,y,z)<1e-9)return;
+  pose.rot=add(pose.rot,[-atan2(y,hypot(x,z))*180/PI,atan2(x,z)*180/PI,0])
+ }
+ return {create,validate,follow,arc,point,table,local,invalidate:c=>cache.delete(c)}
+})();

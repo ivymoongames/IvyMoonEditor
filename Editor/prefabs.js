@@ -83,6 +83,14 @@ function assembly(root,name,previous){
   o.id=keys[i];
   delete o.prefab;delete o.prefabLink;delete o.prefabPart;
   o.pos=sub(o.pos,root.pos);offsetLayout(o,-root.pos[0],-root.pos[2]);
+  // External targets belong to the placing scene. Empty means unassigned, null means self.
+  for(const t of o.components.propertyAnimation?.tracks||[])if(t.target&&!ids.has(t.target))t.target='';
+  const follower=o.components.splineFollower;
+  const ui=o.components.screenUI;
+  if(ui&&!ids.has(ui.target))ui.target='';
+  const camera=o.components.cinematicCamera;
+  if(camera)for(const key of ['source','focusTarget'])if(!ids.has(camera[key]))camera[key]='';
+  if(follower&&!ids.has(follower.path))follower.path='';
   if(o.type==='target'){
    delete o.patrolSpline;o.useAllWaypoints=false;
    o.routeIds=(o.routeIds||[]).filter(id=>ids.has(id));
@@ -104,6 +112,7 @@ function registerTemplate(t){
   delete m.prefab;delete m.prefabPart;delete m.prefabLink
  }
  validate({...frostvale,worldVersion:1,lightingVersion:2,foliageVersion:1,objects:t.members});
+ t.type=t.members[0].type;
  if(family([t.members[0]],t.members).length!==t.members.length)throw Error('Disconnected prefab members');
  templates.set(t.name,t)
 }
@@ -149,6 +158,18 @@ function prefabContext(root,all){
   resolveAbilities(member);
   if(!live)continue;
   member.locked=live.locked;
+  const external=live.components.splineFollower?.path;
+  const target=live.components.screenUI?.target;
+  for(const key of ['source','focusTarget']){
+   const ref=live.components.cinematicCamera?.[key];
+   if(member.components.cinematicCamera?.[key]===''&&ref&&!objects.some(o=>o.id===ref))member.components.cinematicCamera[key]=ref
+  }
+  if(member.components.screenUI?.target===''&&target&&!objects.some(o=>o.id===target))member.components.screenUI.target=target;
+  if(member.components.splineFollower?.path===''&&external&&!objects.some(o=>o.id===external))member.components.splineFollower.path=external;
+  for(const track of member.components.propertyAnimation?.tracks||[]){
+   const currentTrack=live.components.propertyAnimation?.tracks.find(t=>t.id===track.id);
+   if(track.target===''&&currentTrack?.target&&!objects.some(o=>o.id===currentTrack.target))track.target=currentTrack.target
+  }
   if(live.type==='target'&&(live.patrolSpline||live.useAllWaypoints||live.routeIds?.some(id=>!inheritedIds.has(id)))){
    for(const key of ['patrolSpline','routeIds','pointPauses','useAllWaypoints']){
     if(Object.hasOwn(live,key))member[key]=copy(live[key]);else delete member[key]
@@ -229,13 +250,14 @@ function editLinked(fn){
   scene=before;rebuild();refresh();toast('Change cancelled · '+e.message);return false
  }
 }
-function instantiate(template,pt){
+function instantiate(template,pt,uiPlacement=null){
  if(mode!=='edit')return toast('Stop simulation before placing a prefab');
  const singleton=[...worldTypes,...lightingTypes,'player'].includes(template.type);
  const existing=singleton?spawn(template.type):null;
  if(existing?.locked)return toast('Unlock '+existing.name+' first');
  if(existing&&!confirm('Apply '+template.name+' to the existing '+existing.name+'? Its placement stays in the map.'))return;
  const settings=worldTypes.includes(template.type)||['skylight','postprocess'].includes(template.type);
+ if(template.members[0].components.dataAsset)pt=[0,0,0];
  if(settings||existing)pt=existing?.pos||[0,0,0];
  if(!pt)return toast('Aim at the ground within the playable area');
  editLinked(()=>{
@@ -245,6 +267,15 @@ function instantiate(template,pt){
   if(existing)scene.objects=scene.objects.filter(o=>o!==existing);
   else members[0].name=template.name;
   linkMembers(members,template);
+  if(members[0].components.dataAsset)dataDesigner.show(members[0]);
+  if(uiPlacement){
+   const root=members[0],ui=root.components.screenUI;
+   if(uiPlacement.parent)root.parent=uiPlacement.parent.id;
+   if(uiPlacement.offset&&ui.kind!=='Canvas'){
+    Object.assign(ui,{anchor:'Center',pivotX:50,pivotY:50},uiPlacement.offset)
+   }
+   $('#find').value='';revealBranch(root)
+  }
   for(const member of members)resolveAbilities(member);
   scene.objects.push(...members);selection=[members[0].id]
  })
@@ -252,7 +283,7 @@ function instantiate(template,pt){
 async function saveAssembly(o,name,apply){
  if(mode!=='edit'||o.locked)return;
  const previous=apply?prefabSource(o):templates.get(name);
- if(previous&&previous.type!==o.type)return toast('Use a different name for a different root type');
+ if(previous&&(previous.type!==o.type||previous.members[0].components.dataAsset?.kind!==o.components.dataAsset?.kind))return toast('Use a different name for a different root type');
  const objects=prefabFamily(o);
  if(objects.some(v=>v.locked))return toast('Unlock the assembly first');
  if(objects.slice(1).some(v=>v.prefab))return toast('Unpack nested prefab roots before saving the assembly');
@@ -271,8 +302,37 @@ async function saveAssembly(o,name,apply){
   if(original)templates.set(name,original);else templates.delete(name);
   refresh();return
  }
- storeAssets();folder='Prefabs';library();
+ storeAssets();folder=o.components.dataAsset?'Data Assets':'Prefabs';library();
  if(projectDir)try{await writeContent('Prefabs',name+'.prefab.json',json)}catch(e){toast('Browser copy only · '+e.message)}
+}
+function componentSources(key,type){
+ return [...templates.values()].filter(t=>(!type||t.type===type)&&t.members?.length===1&&Object.hasOwn(t.members[0].components,key))
+}
+// Trusted gameplay gets detached values, never the mutable editor template.
+function prefabComponents(key,type){
+ return componentSources(key,type).map(t=>({id:t.assetId,name:t.name,data:copy(t.members[0].components[key])}))
+}
+// Rebind a single-part linked asset without replacing the scene object or its placement.
+function linkedComponentPicker(o,key,el,targets=[o]){
+ if(mode!=='edit')return;
+ const eligible=targets.filter(item=>item.prefab&&prefabFamily(item).length===1);
+ for(const type of new Set(eligible.map(item=>item.type))){
+  const owners=eligible.filter(item=>item.type===type),sources=componentSources(key,type);
+  const label=targets.length===1?'Prefab':'Prefab · '+catalog[type][0];
+  selectionNote(el,label,targets,owners);
+  const input=choice(el,label,sources.map(t=>[t.assetId,t.name]),owners[0].prefabLink?.id,id=>{
+   const t=sources.find(v=>v.assetId===id);
+   if(!t||!confirm('Replace '+owners.length+' prefab instance(s) and their local settings? Placement and scene references stay intact.'))return refresh();
+   editLinked(()=>{
+    for(const item of owners){
+     const members=projectMembers(t.members,new Map([[t.members[0].id,item.id]]),item,item.pos);
+     if(item.name===item.prefab)members[0].name=t.name;
+     linkMembers(members,t);scene.objects[scene.objects.indexOf(item)]=members[0]
+    }
+   })
+  },o.locked);
+  markMixed(input,owners.map(item=>item.prefabLink?.id))
+ }
 }
 function prefabInspector(o,el){
  if(mode!=='edit')return;

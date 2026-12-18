@@ -365,7 +365,7 @@ const abilityHud=control($('#view'),'output','');
 abilityHud.id='abilityHud';abilityHud.hidden=true;
 let lastMotionRead=0;
 function updateMotionReadout(){
- const player=mode==='play'?spawn('player'):null;
+ const player=mode==='play'&&!orbitPlayer()?spawn('player'):null;
  const config=player?.components.abilities;
  abilityHud.hidden=!player||(!config?.enabled&&!player.components.attributes&&healthOf(player)>=maxHealth(player)&&!animatorState(player).kit?.effects.length);
  if(performance.now()-lastMotionRead<100)return;
@@ -673,14 +673,16 @@ function combatInspector(o,el){
  action(panel,'Remove combat',()=>editMotion(o,()=>delete c.combat)).disabled=o.locked
 }
 
-function chooseCharacterMesh(source){
- const o=selected();
- if(mode!=='edit'||!o||!actor(o)||o.locked)return toast('Select an unlocked player or NPC in Edit');
- if(source==='session'||o.type==='player'&&source==='Training thrall')return;
+function chooseCharacterMesh(source,items=selectedObjects()){
+ if(source==='session')return;
+ const targets=items.filter(o=>actor(o)&&!o.locked&&!(o.type==='player'&&source==='Training thrall'));
+ if(mode!=='edit'||!targets.length)return toast('Select a compatible unlocked player or NPC in Edit');
+ const skipped=items.filter(o=>!targets.includes(o));
+ if(skipped.length)toast('Mesh skipped · '+skipped.map(o=>o.name).join(', '));
+ mutate(()=>{for(const o of targets){
  const {skeletal,animator}=o.components,old=actorRig(o);
  if(o.type==='player')importedRig=null;
  resetAnimator(o);
- mutate(()=>{
   for(const clip of animator.custom||[])for(const key of clip.keys)key.joint??=old.nodes[key.bone]?.name;
   const maskName=animator.maskJoint||old.nodes[animator.maskRoot]?.name;
   skeletal.source=source;
@@ -688,8 +690,7 @@ function chooseCharacterMesh(source){
    animator.maskJoint=maskName;
    animator.maskRoot=skeletonBinding(actorRig(o)).names.get(maskName)??null
   }
- });
- properties()
+ }})
 }
 function showSkeletonDefinition(asset){
  const dialog=control(document.body,'dialog','');dialog.className='skeletonAsset';

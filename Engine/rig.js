@@ -16,6 +16,12 @@ function blendVec(a,b,t){
  const out=Array.from(a,(x,i)=>x+(sign*b[i]-x)*t);
  return q?out.map(x=>x/(hypot(...out)||1)):out
 }
+function decodeBundledGLB(encoded){
+ if(typeof Uint8Array.fromBase64==='function')return Uint8Array.fromBase64(encoded).buffer;
+ const raw=atob(encoded),bytes=new Uint8Array(raw.length);
+ for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+ return bytes.buffer
+}
 function parseRig(bytes,staticOnly=false){
  const data=new DataView(bytes),u=i=>data.getUint32(i,true),start=28+u(12);
  if(u(0)!==0x46546c67||u(4)!==2||u(8)!==bytes.byteLength||u(start-4)!==0x004e4942)throw Error('Expected binary GLB 2');
@@ -31,10 +37,13 @@ function parseRig(bytes,staticOnly=false){
  let stride=v.byteStride||n*Type.BYTES_PER_ELEMENT,offset=start+(v.byteOffset||0)+(a.byteOffset||0);
  const flat=new Type(bytes,offset,((a.count-1)*stride)/Type.BYTES_PER_ELEMENT+n);
  const norm=a.normalized?2**(8*Type.BYTES_PER_ELEMENT)-1:1;
- let array=Array.from({length:a.count},(_,i)=>{
- const j=i*stride/Type.BYTES_PER_ELEMENT;
- return Array.from(flat.subarray(j,j+n),x=>x/norm)
- });
+ // Preserve ordinary arrays for animation and mesh consumers. Avoid a
+ // temporary typed view and iterator for each vertex or animation key.
+ const array=new Array(a.count),step=stride/Type.BYTES_PER_ELEMENT;
+ for(let i=0;i<a.count;i++){
+  const row=array[i]=new Array(n),j=i*step;
+  for(let k=0;k<n;k++)row[k]=flat[j+k]/norm
+ }
  cache.set(id,array);return array
  }
  const nodes=doc.nodes,clips=[],meshes=[],parent=[],rest=nodes.map(n=>({translation:n.translation||[0,0,0],rotation:n.rotation||[0,0,0,1],scale:n.scale||[1,1,1]}));
@@ -49,7 +58,7 @@ function parseRig(bytes,staticOnly=false){
  triangleCount+=idx.length/3;
  if(triangleCount>120000||idx.length%3||idx.some(k=>k<0||k>=points.length))throw Error('Use a lower triangle count or check indices');
  const color=attr.COLOR_0!=null?read(attr.COLOR_0):null,base=doc.materials?.[m.material]?.pbrMetallicRoughness?.baseColorFactor||[1,1,1];
- const colors=points.map((_,j)=>[0,1,2].reduce((x,k)=>x*256+Math.round(255*Math.pow(clamp((color?.[j][k]??1)*base[k],0,1),1/2.2)),0));
+ const colors=staticOnly?null:points.map((_,j)=>[0,1,2].reduce((x,k)=>x*256+Math.round(255*Math.pow(clamp((color?.[j][k]??1)*base[k],0,1),1/2.2)),0));
  const joints=skin?read(attr.JOINTS_0):null,weights=skin?read(attr.WEIGHTS_0):null;
  if(skin&&joints.some(row=>row.some(k=>k>=skin.joints.length)))throw Error('Invalid joint');
  const surface=staticOnly?{uv:attr.TEXCOORD_0==null?null:read(attr.TEXCOORD_0),normals:attr.NORMAL==null?null:read(attr.NORMAL),material:doc.materials?.[m.material]||{}}:null;
@@ -73,13 +82,14 @@ function parseRig(bytes,staticOnly=false){
  });
  clips.push({name:a.name||'Action '+(clips.length+1),tracks,duration})
  }
- function solve(layers,poseOnly=false,capture=null){
+ function solve(layers,poseOnly=false,capture=null,adjust=null){
  const pose=rest.map(x=>({...x})),transforms=[],visiting=new Set();
  for(const [clip,t,mixAmount,mask] of layers)if(clip&&mixAmount>0){
  for(const {index,path,sample} of clip.tracks){
  if(mask&&!mask.has(index))continue;
  const node=pose[index];node[path]=blendVec(node[path],sample(t*clip.duration),mixAmount)
  }}
+ if(adjust)adjust(pose);
  function world(i){
  if(transforms[i])return transforms[i];
  if(visiting.has(i))throw Error('Cyclic rig');visiting.add(i);
@@ -109,12 +119,14 @@ function parseRig(bytes,staticOnly=false){
  if(!(max>min))throw Error('Check upright axis');
  return {solve,meshes,clips,nodes,parent,rest,min,scale:1.95/(max-min),triangleCount,skeletonId:doc.asset?.extras?.skeleton}
 }
-const originalRig=parseRig(Uint8Array.from(atob(vikingBytes),x=>x.charCodeAt(0)).buffer);
+const rigReady=startupProfile.span('Default character decode and parse');
+const originalRig=parseRig(decodeBundledGLB(vikingBytes));
+rigReady();
 const skeletonAssets=new Map([[humanoidDefinition.id,humanoidDefinition]]);
 const characterModels=new Map([['Viking',originalRig]]);
 function registeredRig(source){
  if(!characterModels.has(source)&&Object.hasOwn(humanoidMeshes,source)){
-  const model=parseRig(Uint8Array.from(atob(humanoidMeshes[source].bytes),x=>x.charCodeAt(0)).buffer);
+  const model=parseRig(decodeBundledGLB(humanoidMeshes[source].bytes));
   characterModels.set(source,model)
  }
  return characterModels.get(source)||originalRig
@@ -207,7 +219,7 @@ function layerMask(o,kind){
  return masks[kind]
 }
 function easeLayer(t){t=clamp(t,0,1);return t*t*(3-2*t)}
-function visualScale(o){return animatedCharacter(o)?o.components.skeletal.scale:1}
+function visualScale(o){return animatedCharacter(o)||o.components.gridUnit?o.components.skeletal.scale:1}
 function resetAnimator(o){
  if(o)animatorStates.delete(o);
  if(o&&actorPreview?.actor===o)closeTimeline()
@@ -220,7 +232,7 @@ function animatorState(o){
  }
  return state
 }
-function advanceAnimator(o,distance,dt,cadence){
+function advanceAnimator(o,distance,dt,cadence,startX,startZ){
  if(!o||o.components.skeletal.source==='Training thrall'||dt<=0)return;
  const cfg=o.components.animator,state=animatorState(o);
  if(!healthOf(o)){
@@ -229,7 +241,9 @@ function advanceAnimator(o,distance,dt,cadence){
   if(previous<1)crossNotifies(o,clip,previous||-.000001,state.death);
   return
  }
- const speed=state.speed=distance/dt,step=cfg.blend?dt/cfg.blend:1;
+ const speed=state.speed=distance/dt;
+ if(o.components.snowResponse)surfaceTracks.response(o,dt,state);
+ const step=cfg.blend?dt/cfg.blend:1;
  const approach=(value,goal)=>value+clamp(goal-value,-step,step);
  state.move=approach(state.move,clamp(speed/cfg.walkSpeed,0,1));
  state.run=approach(state.run,clamp((speed-cfg.walkSpeed)/(cfg.runSpeed-cfg.walkSpeed),0,1));
@@ -240,6 +254,10 @@ function advanceAnimator(o,distance,dt,cadence){
  const previous=state.cycle,cycles=distance*rate/Math.max(.05,stride);
  state.cycle=(previous+cycles)%1;
  state.blendSpeed=state.move*cfg.walkSpeed+state.run*(cfg.runSpeed-cfg.walkSpeed);
+ if(o.components.surfaceInteractor?.enabled){
+  surfaceTracks.wade(o);
+  if(cycles>0)surfaceTracks.step(o,state,previous,cycles,startX,startZ)
+ }
  tickMotion(o,state,dt,rate,previous,cycles)
 }
 function motionClip(o,key){
@@ -261,6 +279,29 @@ function advanceActorPreview(dt){
  if(t.phase>=1)t.playing=false;
  updateTimeline();return true
 }
+// Apply additive joint rotations before the normal hierarchy solve.
+function snowPose(o,model,state){
+ const c=o.components.snowResponse;
+ if(!c?.enabled||!c.gait||!snowPack||mode==='edit'||!state.snowBlend||state.death!==undefined||state.cast)return null;
+ const {roles}=skeletonBinding(model);
+ const weight=state.snowBlend*PI/360;
+ return pose=>{
+  function tilt(role,degrees){
+   const joint=pose[roles.get(role)];
+   if(!joint)return;
+   const [x,y,z,w]=joint.rotation,s=sin(degrees*weight),k=cos(degrees*weight);
+   joint.rotation=[x*k+w*s,y*k+z*s,z*k-y*s,w*k-x*s]
+  }
+  const stride=cos((state.cycle-(o.components.surfaceInteractor?.phase??.32))*tau);
+  for(const side of ['Left','Right']){
+   const swing=Math.max(0,side==='Left'?stride:-stride);
+   tilt(side+'Thigh',-c.lift*swing);tilt(side+'Shin',c.bend*swing);
+   tilt(side+'Foot',(c.lift-c.bend)*swing)
+  }
+  tilt('Spine01',c.lean)
+ }
+}
+const distantPoses=new WeakMap();
 function drawAnimatedActor(o,at,options){
  const rig=actorRig(o),state=animatorState(o);
  const clipFor=name=>rig.clips.find(c=>c.name.toLowerCase().includes(name));
@@ -286,14 +327,30 @@ function drawAnimatedActor(o,at,options){
  const body=visualScale(o)*(options.body??1),flip=options.flip??1;
  const inspecting=isEditor()&&selected()===o&&guides.skeleton;
  const s=rig.scale*body;
- const transforms=rig.solve(layers,true,inspecting?(pose,world)=>inspectPose(o,rig,pose,world,at,s,flip):null);
+ // Keep combat clocks and notifications exact. Reuse only the visual pose.
+ const hz=activation.blocked(o,'animation')?-1:activation.rate(o);
+ const cache=hz&&!inspecting?distantPoses.get(o):null;
+ const reuse=cache&&cache.state===state&&cache.rig===rig&&cache.hz===hz&&cache.time<=time&&(hz<0||time-cache.time<1/hz);
+ const transforms=reuse?cache.transforms:rig.solve(layers,true,inspecting?(pose,world)=>inspectPose(o,rig,pose,world,at,s,flip):null,snowPose(o,rig,state));
+ if(hz&&!inspecting&&!reuse)distantPoses.set(o,{rig,state,hz,time,transforms});
+ if(!hz&&distantPoses.has(o))distantPoses.delete(o);
  if(inspecting&&guides.hideMesh)return null;
  const finish=materialAssets.get(o.components.skeletal.finish)?.params?.color;
  const tint=finish?parseInt(finish.slice(1),16):null;
+ const hand=rig.nodes.some(n=>n.name==='Braid')&&transforms[rig.nodes.findIndex(n=>n.name==='HandR')];
+ const grip=hand?(x,y,z)=>at(...[0,1,2].map(i=>s*(hand[i]*x+hand[i+4]*y+hand[i+8]*z+hand[i+12]))):null;
+ if(snowPack){
+  if(o.components.snowCarver?.enabled)surfaceTracks.weapon(o,rig,transforms,at,s,flip,grip);
+  if(state.death!==undefined||!healthOf(o)){
+   const roles=skeletonBinding(rig).roles;
+   surfaceTracks.bodyContact(o,role=>{
+    const bone=transforms[roles.get(role)];
+    return bone&&at(s*flip*bone[12],s*(bone[13]-rig.min),s*flip*bone[14])
+   },body)
+  }else if(o.components.surfaceInteractor?.enabled)surfaceTracks.legs(o,rig,transforms,at,s,flip)
+ }
  queueSkin(o,rig,transforms,at,s,flip,tint,options.flash);
- if(rig.nodes.some(n=>n.name==='HandR')&&rig.nodes.some(n=>n.name==='Braid')){
- const hand=transforms[rig.nodes.findIndex(n=>n.name==='HandR')];
- const grip=(x,y,z)=>at(...[0,1,2].map(i=>s*(hand[i]*x+hand[i+4]*y+hand[i+8]*z+hand[i+12])));
+ if(grip){
  rod(grip(0,-.09,-.19),grip(0,.075,.51),.024,.022,0x693e28);
  rod(grip(0,.075,.42),grip(0,.075,.53),.053,.044,0xa6b6bf);
  rod(grip(0,.08,.49),grip(0,-.13,.54),.05,.122,0x80919c,6);

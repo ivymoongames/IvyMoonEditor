@@ -9,5 +9,6 @@ for (const file of fs.readdirSync('Content/Prefabs')) {
  if (!Array.isArray(size)||size.length!==3) throw Error(file);
  items[type]=[name,folder,size];
 }
-if (!map.objects.every(o=>Object.hasOwn(items,o.type))) throw Error('Missing prefab definition');
+const builtins=new Set(['empty','point','landscape','weather','navigation','foliage','directional','skylight','postprocess']);
+if (!map.objects.every(o=>Object.hasOwn(items,o.type)||builtins.has(o.type))) throw Error('Missing prefab definition');
 fs.writeFileSync('Content/catalog.js','const catalog='+JSON.stringify(items,null,2)+';\nconst frostvale='+JSON.stringify(map)+';\n');

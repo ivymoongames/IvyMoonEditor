@@ -11,7 +11,7 @@ function syncFoliagePanel(){
  if(folPanel.hidden)return;
  const list=$('#folList'),layers=scene.objects.filter(foliageLayer),prev=folAsset.value;
  if(folScene!==scene.name){folSelected.clear();folScene=scene.name}
- const assets=[...foliageKinds,...staticMeshes.keys()];
+ const assets=[...foliageKinds,...meshResidency.names()];
  folAsset.replaceChildren(...assets.map(key=>new Option(catalog[key]?.[0]||key,key)));
  if(assets.includes(prev))folAsset.value=prev;
  list.replaceChildren();
@@ -51,7 +51,13 @@ function addPaintLayer(asset,source){
  if(scene.objects.length>=2000)return toast('Scene object limit reached');
  const layer=makeLayer(asset);
  if(source){
+  for(const key in meshDetailFields)layer.components.foliage[key]=source.components.renderer[key]??meshDetailFields[key][1];
   for(const key of ['materials','roughness','bump','relief'])if(source[key]!=null)layer[key]=copy(source[key]);
+  if(source.components.vegetation){
+   const v=layer.components.vegetation=copy(source.components.vegetation);
+   v.cover=source.components.renderer.snow;
+   v.trunk=source.components.collider?.width??v.trunk
+  }else delete layer.components.vegetation;
   layer.components.foliage.collision=source.solid;
   folSelected.clear();folScene=scene.name
  }
@@ -68,7 +74,7 @@ function drawFoliageBrush(){
   ctx.beginPath();let started=false;
   for(let i=0;i<=64;i++){
    const a=tau*i/64,px=x+radius*cos(a),pz=z+radius*sin(a);
-   const pt=project([px,ground(px,pz)+.06,pz]);
+   const pt=project([px,snowSurface(px,pz)+.06,pz]);
    if(pt[2]<.05){started=false;continue}
    if(started)ctx.lineTo(pt[0],pt[1]);else ctx.moveTo(pt[0],pt[1]);started=true
   }

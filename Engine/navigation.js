@@ -15,6 +15,8 @@ function invalidateNavigation(){
 function obstacleBins(radius){
  const bins=new Map();
  for(const o of obstacles){
+  // Driven bodies move between grid rebuilds. Live collision still sees them.
+  if(o.owner&&o.owner===vehicles.active)continue;
   const reach=hypot(o.w+radius,o.d+radius);
   const lo=v=>Math.max(-8,Math.floor((v-reach)/4)),hi=v=>Math.min(7,Math.floor((v+reach)/4));
   for(let z=lo(o.z);z<=hi(o.z);z++)for(let x=lo(o.x);x<=hi(o.x);x++){
@@ -227,7 +229,13 @@ function advanceAgent(dt,n){
  const canDetect=player&&healthOf(player)>0&&(a.behavior==='Aggressive'||a.behavior==='Defensive'&&b.provoked);
  const d=distance(n),toward=atan2(hero[0]-enemy[0],hero[2]-enemy[2]),prior=b.state;
  const inRange=canDetect&&flatDistance(b.home,hero)<=a.leash&&d<=a.vision;
- const seen=inRange&&(d<1||Math.abs(delta(b.heading,toward))<=a.fov*PI/360)&&(!a.sight||sees(enemy,hero));
+ const looking=inRange&&(d<1||Math.abs(delta(b.heading,toward))<=a.fov*PI/360);
+ const hz=looking&&a.sight&&activation.sightRate(o);
+ if(!hz)b.sightSample=null;
+ else if(!b.sightSample||b.sightSample.hz!==hz||time-b.sightSample.time>=1/hz||time<b.sightSample.time){
+  b.sightSample={time,hz,clear:sees(enemy,hero)}
+ }
+ const seen=looking&&(!a.sight||(hz?b.sightSample.clear:sees(enemy,hero)));
  const heard=inRange&&pace>.55&&d<a.vision*.42;
  b.watch-=dt;b.timer-=dt;b.search-=dt;b.retry=Math.max(0,(b.retry||0)-dt);
  let goal;

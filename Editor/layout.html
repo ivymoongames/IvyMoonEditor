@@ -1,40 +1,103 @@
 <nav id="bar">
  <div class="brand"><svg width="30" height="30" viewBox="0 0 32 32"><path fill="#92edcd" d="M24 4A14 14 0 1 0 28 24A13 13 0 0 1 24 4"/><path fill="#92edcd" d="M20 7L22 12L27 14L22 16L20 21L18 16L13 14L18 12Z"/></svg>Ivy Moon</div>
  <div class="filebar"><button id="files">Project ⌄</button><button id="backEdit" title="Undo · Ctrl Z">↶</button><button id="nextEdit" title="Redo · Ctrl Y">↷</button></div>
- <div class="transport"><button id="playMode" title="Play / Stop · F5">▶　Play</button><button id="simMode" title="Simulate · F6">Simulate</button><button id="stopMode" hidden>■ Stop</button><button id="simPause" hidden>Ⅱ</button><button id="keep" hidden>Keep changes</button></div>
- <div class="endbar"><button id="editHelp" title="Controls">?</button><button id="saveScene" title="Ctrl S">Save scene</button></div>
+ <div class="transport"><button id="playMode" title="Play / Stop · F5">▶　Play</button><button id="playOptions" popovertarget="playPrefs" title="Play options" aria-label="Play options">▾</button><button id="simMode" title="Simulate · F6">Simulate</button><button id="stopMode" hidden>■ Stop</button><button id="simPause" hidden>Ⅱ</button><button id="keep" hidden>Keep changes</button></div>
+ <div class="endbar"><button id="commands" title="Find commands · Ctrl K" aria-label="Find commands">⌕ <kbd>Ctrl K</kbd></button><button id="fullEditor" title="Fullscreen editor · Shift F11" aria-label="Fullscreen editor">⛶</button><button id="editHelp" title="Start here and keyboard shortcuts · F1" aria-label="Help and getting started">? <span>Help</span></button><button id="saveScene" title="Ctrl S">Save scene</button></div>
 </nav>
+<div id="playPrefs" popover class="popup">
+<strong>Play options</strong>
+<label><input type="checkbox" data-play="full"> Fullscreen on Play</label>
+<label><input type="checkbox" data-play="capture"> Lock mouse to game</label>
+<label><input type="checkbox" data-play="hide"> Hide cursor over game</label>
+<label><input type="checkbox" data-play="blur"> Pause on focus loss</label>
+<small>Mouse lock enables free look. Esc pauses and releases the mouse.</small>
+</div>
+<div id="resumeGame" hidden><strong>Paused</strong><button id="continueGame">▶ Resume</button><button id="leaveGame">Stop · F5</button></div>
 <div id="workspace">
 <section id="left"><div class="title">Outliner <span id="total"></span></div>
 <input class="search" id="find" placeholder="Search scene" aria-label="Search scene">
 <div id="hierarchy"></div><div id="outlinerDivider" role="separator" tabindex="0" aria-label="Resize Outliner" aria-orientation="vertical" aria-controls="left" aria-valuemin="130" aria-valuemax="640"></div></section>
 <section id="center">
- <div class="strip"><strong id="mapLabel"></strong><span id="mode"></span><div class="spacer"></div><button id="gridBtn">Grid</button><button id="snapBtn" title="Toggle snapping">Snap</button><select id="inc" aria-label="Grid spacing"><option value=".1">0.1 m</option><option value=".5" selected>0.5 m</option><option value="1">1 m</option></select></div>
+ <div class="strip"><strong id="mapLabel"></strong><span id="mode"></span><button id="uiWorkspace" title="Open the UI canvas">UI</button><div id="uiTools"></div><div class="spacer"></div><button id="endIsolation" hidden>Exit isolation</button><button id="viewportMax" title="Maximize viewport · Shift Space" aria-label="Maximize viewport">⛶</button><button id="cameraMenu" title="Camera views and overlays" aria-label="Camera views and overlays" popovertarget="cameraPanel"><svg width="20" height="14" viewBox="0 0 20 14" fill="currentColor"><rect y="1" width="13" height="12" rx="2"/><path d="M14 5L20 1V13L14 9Z"/></svg> ▾</button><div popover id="cameraPanel"></div><select id="viewStyle" aria-label="Viewport shading">
+ <option value="0">Textured (6)</option><option value="2">Shaded (5)</option><option value="1">Unlit (U)</option><option value="3">Wireframe (4)</option></select>
+ <button id="showEdges" title="Wireframe on shaded (Shift + W)" aria-pressed="false">Wire overlay</button><button id="gridBtn">Grid</button><button id="snapBtn" title="Toggle snapping">Snap</button><select id="inc" aria-label="Grid spacing"><option value=".1">0.1 m</option><option value=".5" selected>0.5 m</option><option value="1">1 m</option></select></div>
  <div id="view"><canvas id="world"></canvas><canvas id="overlay"></canvas>
- <div id="tools"><button data-tool="select" title="Select Q">↖</button><button data-tool="move" title="Move W">✥</button><button data-tool="rotate" title="Rotate E">⟳</button><button data-tool="scale" title="Scale R">⤢</button><button id="focus" title="Focus F">⌖</button><button data-tool="landscape">Landscape</button></div>
+ <div id="tools"><button data-tool="select" title="Select Q">↖</button><button data-tool="move" title="Move W">✥</button><button data-tool="rotate" title="Rotate E">⟳</button><button data-tool="scale" title="Scale R">⤢</button><button id="focus" title="Focus F">⌖</button><button data-tool="landscape" title="Landscape · [ ] brush size" aria-label="Landscape"><svg width="19" height="16" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 16 10 2l5 9 3-5 5 10Z M7 8l3 1 2-2"/></svg></button><button data-tool="foliage" title="Foliage · paint trees, rocks and meshes" aria-label="Foliage"><svg width="18" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.7"><path d="M10 1 4 9h3l-5 7h16l-5-7h3Z M10 16v4"/></svg></button><button id="rotationSpace" hidden>World</button></div>
+ <div id="foliagePanel" hidden>
+  <div class="folModes"><button data-fol="paint">Paint</button><button data-fol="erase">Erase</button><button data-fol="pick" title="Convert one instance into a scene object">Extract</button></div>
+  <label>Radius <output>3 m</output><input id="folRadius" type="range" min=".25" max="16" step=".25" value="3"></label>
+  <label>Density <output>45%</output><input id="folDensity" type="range" min="1" max="100" value="45"></label>
+  <label>Falloff <output>35%</output><input id="folFalloff" type="range" min="0" max="100" value="35"></label>
+  <div class="folModes"><select id="folAsset" aria-label="Foliage asset"></select><button id="folAdd">+ Layer</button></div>
+  <div id="folList"></div>
+  <div id="folHint"></div>
+ </div>
  <div id="landscapePanel" hidden>
-  <label>Brush <select id="landscapeBrush"><option value="raise">Raise</option><option value="lower">Lower</option><option value="smooth">Smooth</option><option value="flatten">Flatten</option></select></label>
-  <label>Radius (m) <input id="landscapeRadius" type="range" min="1" max="8" step=".5" value="2.5"></label>
+  <label>Brush <select id="landscapeBrush"><option value="raise">Raise</option><option value="lower">Lower</option><option value="smooth">Smooth</option><option value="flatten">Flatten</option><option value="paint">Paint</option><option value="erase">Erase paint</option></select></label>
+  <label>Radius <output id="radiusRead">1 m</output><input id="landscapeRadius" type="range" min=".25" max="16" step=".25" value="1"></label>
+  <label>Layer <select id="terrainLayer"><option>Grass</option><option>Dirt</option><option>Stone</option><option>Snow</option><option>Sand</option></select></label>
   <label>Strength <input id="landscapeStrength" type="range" min=".1" max="1" step=".05" value=".4"></label>
  </div>
  <div id="hint">RMB + WASD　Fly　 ·　 F　Focus　 ·　 Right click　Play here</div>
  </div>
 </section>
 <section id="right"><div class="title">Inspector <span id="typeLabel"></span></div><div id="properties"></div></section>
-<section id="library"><div class="strip"><strong>Content</strong><span id="crumb"></span><div class="spacer"></div><input class="search" id="query" placeholder="Search assets" aria-label="Search assets"><button id="addModel">＋ Import GLB</button></div>
+<section id="library"><div class="strip"><strong>Content</strong><span id="crumb"></span><div class="spacer"></div><input class="search" id="query" placeholder="Search assets" aria-label="Search assets"><input hidden type="file" accept=".glb" id="meshFile"><button id="addMesh">Import mesh</button><button id="addModel">＋ Import character</button></div>
 <div class="browse"><div id="folders"></div><div id="assets"></div></div></section>
 </div>
-<div id="bottom"><span>Ivy Moon Editor</span><span id="saveState"></span><span class="spacer"></span><span id="metrics"></span></div>
+<div id="bottom"><span>IVY MOON</span><span id="saveState"></span><span class="spacer"></span><span id="metrics"></span></div>
 <div id="menu" class="popup" hidden>
-<button id="connect">Link project folder…</button>
+<button id="history">Edit history…</button><button id="recovery">Recover scene…</button><button id="projects">Project launcher…</button><button id="newWorld">New map…</button><button id="createLand">Create landscape…</button><button id="connect">Link project folder…</button>
 <button id="openMap">Open scene file…</button><button id="saveCopy">Export scene JSON</button><button id="renameMap">Save as new scene…</button><button id="factory">Open starter scene</button>
 </div>
-<div id="context" class="popup" hidden><button id="here">▶　Play from here</button><button id="drop">Move selection here</button></div>
-<div id="runtime" hidden><button id="stopPlay">■　Stop　F5</button><button id="eject">Eject　F8</button></div>
+<dialog id="commandPalette"><input type="search" placeholder="Find commands, objects or prefabs…" aria-label="Find command"><div></div></dialog><dialog id="restorePanel"></dialog><div id="context" class="popup" hidden><button id="here">▶　Play from here</button><button id="drop">Move selection here</button></div>
+<div id="runtime" hidden><button id="fullGame" title="Toggle fullscreen" aria-label="Toggle fullscreen">⛶</button><button id="stopPlay">■　Stop　F5</button><button id="eject">Eject　F8</button></div>
 <input hidden type="file" id="mapInput" accept=".json"><input hidden type="file" id="assetInput" accept=".glb">
-<div id="toast" hidden></div>
-<dialog id="help"><button id="closeHelp">Close</button><h2>Scene controls</h2>
-<p>Drag an object along the ground or use its colored handles. W moves, E rotates, R scales and Q selects. Hold Shift to temporarily invert snapping. Double-click an asset or drag it into the viewport.</p>
-<p>Hold the right mouse button and use WASD to fly. Q and E change altitude. Middle drag pans. Use the wheel to dolly, F to frame selection, End to ground it, Ctrl D to duplicate and Delete to remove.</p>
-<p>F5 plays. F6 simulates. F8 switches between controlling the Viking and editing the live scene. Stop restores the edit layout. Keep changes copies the entire live layout, including actor positions. F1 opens tuning during Play.</p>
-<p>Ctrl S saves a scene. Link the editor project folder in Project to write directly to Content. Without a linked folder, Save downloads a JSON file. Layout recovery stays in this browser.</p></dialog>
+<div id="toast" role="status" hidden></div>
+<dialog id="material" aria-labelledby="matTitle">
+ <div class="line"><strong id="matTitle">Material</strong><span class="muted" id="matAsset"></span><div class="spacer"></div><button id="matClose">Close</button></div>
+ <div id="matGrid">
+  <div id="matView"><canvas id="matImage" aria-label="Material texture"></canvas></div>
+  <div id="matControls">
+   <small>TEXTURE VIEW</small>
+   <select id="matSlot" aria-label="Material slot"></select>
+   <select id="matChannel" aria-label="Texture channel"></select>
+   <label><input id="matUV" type="checkbox"> Show UVs</label>
+   <div class="line"><button id="matFit">Fit</button><button id="matActual">1:1</button><span id="matSize"></span></div>
+   <p>Scroll to zoom. Drag to pan.</p>
+   <small>ARTIST FILES</small>
+   <p id="matHint"></p>
+   <button id="matExport">Export texture PNG</button>
+   <button id="matTemplate">Export UV guide PNG</button>
+   <button id="matImport">Import texture...</button><input hidden id="matFile" type="file" accept="image/png,image/jpeg,image/webp">
+   <button id="matDefault">Use original</button>
+   <small>PROJECT</small>
+   <p id="matPath"></p>
+   <button id="matSave">Save to project</button>
+   <div id="matStatus" role="status"></div>
+  </div>
+ </div>
+</dialog>
+<dialog id="help"><button id="closeHelp" class="closePanel">Close</button>
+<div class="helpTabs"><button id="introTab">Start here</button><button id="keysTab">All controls</button></div>
+<div id="firstSteps"><div id="touchHelp"><h2>Touch controls</h2><p>Tap to select. Drag a handle to transform. Hold on the scene for actions. Drag away from handles to orbit, or turn on Orbit to protect your scene while painting. Use two fingers to pan and pinch to zoom.</p><p>Open Content and tap an asset to add or open it. Tap a panel tab again to hide it. In Play, move with the left stick and swipe the scene to look around. Tap a named ability to use it. Tap Stop to return to the editor. Select an object in Outliner and open Inspector to change its settings. Tap Save scene to keep your work.</p></div><h2>Build your first scene</h2>
+<p>The big window in the middle is your world. Try adding a box, then walk around it.</p>
+<ol>
+<li><strong>Put a box in the world</strong><p>Find <b>Cube</b> at the bottom. Drag it onto the ground.</p><button id="showCube">Show me the cube</button></li>
+<li><strong>Move it</strong><p>Click the box. Press <kbd>W</kbd> and drag a colored arrow. Use <kbd>Ctrl Z</kbd> if you change your mind.</p></li>
+<li><strong>Look around</strong><p>Press <kbd>F</kbd> to find your box. Hold <kbd>Alt</kbd> and drag with the left mouse button to look around it.</p></li>
+<li><strong>Jump into the game</strong><p>Click <b>Play</b>. Move with <kbd>W A S D</kbd> and jump with <kbd>Space</kbd>. Press <kbd>F5</kbd> to go back to building.</p></li>
+<li><strong>Keep your work</strong><p>Click <b>Save scene</b>. With no project folder linked, look for a scene file in Downloads. Open it again from <b>Project → Open scene file</b>.</p></li>
+</ol>
+<p>Lost something? The <b>Outliner</b> on the left lists everything in the world. Click a name to see its settings on the right.</p>
+</div><div id="allControls" hidden><h2>Scene controls</h2><p>4 wireframe, 5 shaded, 6 textured, U unlit. Shift + W toggles wire overlay. Select a textured prop and click View material to inspect shared maps and UVs.</p>
+<p>Ctrl K · Find commands and objects. Shift F11 · Fullscreen. Shift Space · Maximize viewport. Alt I · Isolate selection. Right-click assets to favorite them.</p><p>Drag an object along the ground or use its axis and plane handles. Drag the XZ plane handle to hold height. W moves, E rotates, R scales and Q selects. In Rotate, click World or Local to switch between fixed scene axes and the selected prop’s axes. Shift toggles 15-degree snapping while dragging. Double-click an asset or drag it into the viewport.</p>
+<p>Shift-click in the Outliner selects a range. Ctrl or Cmd + Shift adds a range. In the viewport, press Q and drag across objects. Shift adds. Ctrl or Cmd removes by click or red box. Escape cancels a box. Ctrl Z undoes selections and edits. Ctrl Y redoes them. Click an on-demand mesh to load its preview.</p>
+<p>Use W, E and R on a selection. The Inspector offers Center, Active object and Individual pivots. Press I to edit one member, click another member to switch, and press Escape to restore the group. F2 renames the active object.</p>
+<p>Drag the Outliner, Inspector or Content divider to resize it, or focus the divider and use arrow keys. Double-click a divider to reset it. Click a panel title to minimize it. Restore it from the bottom bar.</p>
+<p>Press F to frame an object, then Alt + left-drag to orbit, including in Landscape. Alt-drag a Move handle to duplicate. Drag numeric fields up or right to increase, down or left to decrease. Hold Shift for finer control, or click to type.</p>
+<p>Hold RMB and use WASD to fly. Scroll while holding RMB to adjust flight speed. Shift boosts speed. Q and E change altitude. Hold both mouse buttons and drag to strafe or move vertically. Middle drag pans. Use the wheel to dolly, F to frame selection, End to ground it, Ctrl D to duplicate and Delete to remove.</p>
+<p>Use the mountain icon to sculpt or paint. [ and ] change the radius. P shows navigation. Place local lights from Content → Lighting. Drag Outliner rows onto a parent or assign Parent in the Inspector.</p>
+<p>F5 plays. F6 simulates. F8 switches between controlling the player and editing the live scene. Stop restores the edit layout. Keep changes copies the entire live layout, including actor positions. F1 opens tuning during Play.</p>
+<p>Ctrl S saves a scene. Link the extracted project folder in Project to write directly to Content. Without a linked folder, Save downloads a JSON file. Layout recovery stays in this browser.</p></div></dialog>
+

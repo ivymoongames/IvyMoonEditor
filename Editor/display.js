@@ -41,11 +41,11 @@ async function toggleScreen(){
 $('#fullEditor').onclick=$('#fullGame').onclick=toggleScreen;
 document.addEventListener('fullscreenchange',updateScreen);
 function captureGame(){
- if(!playPrefs.capture||!canvas.requestPointerLock||document.pointerLockElement===canvas)return;
+ if(orbitPlayer()||!playPrefs.capture||!canvas.requestPointerLock||document.pointerLockElement===canvas)return;
  try{canvas.requestPointerLock()?.catch(()=>toast('Mouse lock unavailable Â· hold RMB to look'))}catch{toast('Use RMB to look')}
 }
 function releaseGame(){
- window.ivyTouch?.reset();
+ orbitInput.clear();window.ivyTouch?.reset();
  keys.clear();axes.fill(0);drag=false;held.clear();
  if(document.pointerLockElement===canvas)document.exitPointerLock()
 }
@@ -72,9 +72,9 @@ document.addEventListener('pointerlockerror',()=>toast('Mouse lock unavailable Â
 window.addEventListener('blur',()=>{if(playPrefs.blur)suspendPlay()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playPrefs.blur)suspendPlay()});
 function displayModeChanged(previous,to){
- window.ivyTouch?.modeChanged();
+ orbitInput.start();window.ivyTouch?.modeChanged();
  $('#resumeGame').hidden=true;
- document.body.classList.toggle('hideGamePointer',to==='play'&&playPrefs.hide);
+ document.body.classList.toggle('hideGamePointer',to==='play'&&!orbitPlayer()&&playPrefs.hide);
  $('#menu').hidden=$('#context').hidden=true;
  prefsPanel.hidePopover?.();
  if(to==='play'){

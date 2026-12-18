@@ -21,15 +21,21 @@ function fallenPose(base,fall,hit=0){
  const angle=fall*1.52+.14*hit,c=cos(angle),s=sin(angle);
  return (x,y,z)=>base(x,y*c-z*s+.16*fall,y*s+z*c)
 }
+function npcHeading({o,brain}){
+ // Navigation points along +Z. Rendering and surface contacts face -Z.
+ return (mode!=='edit'&&(o.components.agent?.enabled||o.components.gridUnit)?brain.heading:o.rot[1]*PI/180)+PI
+}
 function drawEnemy(n){
- const {o,pos:enemy,brain,hit,dead}=n;
- const heading=mode!=='edit'&&o.components.agent?.enabled?brain.heading:o.rot[1]*PI/180;
-
- // Navigation heading points along +Z. The character rig faces local -Z in world space.
- const base=local(enemy,heading+PI);
+ if(n.o.components.gridUnit&&!n.hp)return;
+ const {o,pos:enemy,hit,dead}=n;
+ const base=local(enemy,npcHeading(n));
  const animated=dead&&o.components.skeletal.source!=='Training thrall'&&motionClip(o,'death');
- const at=fallenPose(base,animated?0:dead,hit);
- if(o.components.skeletal.source==='Training thrall')return thrall(at,hit);
+ const at=fallenPose(o.components.gridUnit?(x,y,z)=>base(x,y+.065,z):base,animated?0:dead,hit);
+ if(o.components.skeletal.source==='Training thrall'){
+  const scale=visualScale(o);
+  if(dead&&snowPack)surfaceTracks.bodyContact(o,role=>({Chest:at(0,1.35*scale,0),Pelvis:at(0,.78*scale,0),Head:at(0,1.7*scale,0)})[role],scale);
+  return thrall((x,y,z)=>at(x*scale,y*scale,z*scale),hit)
+ }
  drawAnimatedActor(o,at,{flash:hit>0})
 }
 function thrall(at,hit){

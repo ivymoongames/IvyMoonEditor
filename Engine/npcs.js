@@ -62,7 +62,7 @@ function separateNpcs(dt){
   travel(p,x,z)
  }
  for(const n of activeNpcs){
-  if(!n.hp||!n.o.components.movement.collision)continue;
+  if(n.o.components.gridUnit||!n.hp||activation.blocked(n.o,'collision')||!n.o.components.movement.collision)continue;
   const p=n.pos,col=Math.floor(p[0]/size),row=Math.floor(p[2]/size);
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
    const others=bins.get((row+i)*65536+col+j);if(!others)continue;
@@ -71,7 +71,7 @@ function separateNpcs(dt){
     const dx=p[0]-m.pos[0],dz=p[2]-m.pos[2],d=hypot(dx,dz);
     const overlap=n.o.components.movement.radius+m.o.components.movement.radius-d;
     if(overlap<=0)continue;
-    const fixed=a=>!a.o.components.agent?.enabled||['Stationary','Waiting'].includes(a.brain.state);
+    const fixed=a=>activation.blocked(a.o,'ai')||!a.o.components.agent?.enabled||['Stationary','Waiting'].includes(a.brain.state);
     const amount=Math.min(dt*3,overlap*(fixed(n)||fixed(m)?1:.5));
     const x=d?dx/d*amount:amount,z=d?dz/d*amount:0;
     if(!fixed(n))shift(n,x,z);
@@ -100,6 +100,9 @@ function stepNpcs(dt){
  if(!count)return;
  for(let i=0;i<count;i++){
   const n=activeNpcs[(i+roundRobin)%count],pos=n.pos;
+  if(n.o.components.gridUnit){
+   n.fromX=pos[0];n.fromZ=pos[2];gridPlay.step(n,dt);continue
+  }
   n.hit=Math.max(0,n.hit-dt*5);
   if(!n.hp)n.dead=Math.min(1,n.dead+dt*3);
   if(Math.abs(n.knock[0])+Math.abs(n.knock[2])>.001){
@@ -107,17 +110,19 @@ function stepNpcs(dt){
   }
   pos[1]=floorAt(pos[0],pos[2],pos[1]);
   n.fromX=pos[0];n.fromZ=pos[2];
+  if(activation.blocked(n.o,'ai'))continue;
   advanceAgent(dt,n);
   if(n.hp){tickAbilities(n.o,dt);if(n.engaged)tryNpcAttack(n)}
  }
  if(count>1)separateNpcs(dt);
- for(const n of activeNpcs)advanceAnimator(n.o,hypot(n.pos[0]-n.fromX,n.pos[2]-n.fromZ),dt,1);
+ for(const n of activeNpcs)advanceAnimator(n.o,hypot(n.pos[0]-n.fromX,n.pos[2]-n.fromZ),dt,1,n.fromX,n.fromZ);
  if(!locked&&!attack&&(!focusNpc||focusNpc.hp))setNpcFocus(nearestNpc()||focusNpc);
  else setNpcFocus(focusNpc)
 }
 function drawNpcBars(){
+ gridPlay.displayLabels();
  for(const n of activeNpcs){
-  const visible=mode==='play'&&!portrait&&distance(n)<12;
+  const visible=!activation.blocked(n.o,'render')&&!n.o.components.gridUnit&&mode==='play'&&!portrait&&distance(n)<12;
   if(!visible){if(n.bar)n.bar.hidden=true;continue}
   const [x,y,z]=project(add(n.pos,[0,n.hp?2.22*visualScale(n.o):.7,0]));
   if(!n.bar){

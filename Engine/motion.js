@@ -45,6 +45,11 @@ function crossNotifies(o,clip,from,to,preview=false,cast=null){
    state.lastEvent=event.name;
    const detail={actorId:o.id,clip:clip.name,name:event.name,phase:event.phase};
    window.dispatchEvent(new CustomEvent('ivy:notify',{detail}));
+   if(window.ivyParticles?.listens(event.name)&&!hiddenObjects.has(o)&&!activation.blocked(o,'particles')&&
+      (o.type==='player'||npcStates.has(o.id))){
+    const yaw=o.type==='player'?facing:npcHeading(npcStates.get(o.id));
+    ivyParticles.emitAt(event.name,liveActor(o),yaw*180/PI)
+   }
    if(cast&&state.cast===cast)applySequence(o,cast,event.name);
    game.notify?.(detail);triggerAbilities(o,'Notify',event.name)
   }

@@ -4,6 +4,7 @@ function labelProject(name){
  const heading=$('header h1');if(heading)heading.textContent=name;$('#modelReset').textContent=game.character
 }
 labelProject(game.name);
+window.addEventListener('load',()=>{const o=spawn('tilegrid');if(o?.visible){selectObject(o.id);frameTiles(o)}});
 function projectStore(command,...args){
  return new Promise((resolve,reject)=>{
   const db=indexedDB.open('ivy-projects',1);
@@ -55,15 +56,15 @@ async function mountProject(){
   const resume=document.createElement('button');resume.textContent='Reconnect '+entry.name;
   $('#bottom').prepend(resume);resume.onclick=async()=>{
    if(await root.requestPermission({mode:'readwrite'})==='granted'){resume.remove();mountProject().catch(reportProject)}
-  };return
+  };return 'awaiting permission'
  }
  const m=await readManifest(root);
  if(m.id!==projectId||m.gameplay)throw Error('Project changed. Open its folder again.');
  const content=await root.getDirectoryHandle('Content');
  const file=await (await (await content.getDirectoryHandle('Maps')).getFileHandle(m.map+'.scene.json')).getFile();
  const start=validate(JSON.parse(await file.text()));
- if(!localStorage.getItem(mapKey)){scene=start;selection=[];rebuild();reset();refresh();if(m.map==='Animation Lab')frameLab()}
- labelProject(m.name);projectDir=content;await scanContent();await bundledMeshesReady;
+ if(!localStorage.getItem(mapKey)){scene=start;selection=[];rebuild();reset();refresh();if(m.map==='Animation Lab')frameLab();else if(spawn('tilegrid'))frameTiles(spawn('tilegrid'))}
+ labelProject(m.name);projectDir=content;await scanContent();await sceneMeshesReady;
  await readFinishes(content);await loadMeshFolder(content);await loadProjectMaterials(content);
  folder='Maps';library();if(!changed)saveMessage='Linked · '+m.name;updateSaveLabel();requestPreview()
 }
@@ -147,5 +148,11 @@ $('#projects').onclick=async()=>{
   }
  }catch{control(launcher,'p','Recent project storage unavailable. Open a folder directly.')}
 };
-setupWorkspace();
-if(projectId&&!window.ivyGame)mountProject().catch(reportProject);
+{
+ const ready=startupProfile.span('Workspace setup');
+ setupWorkspace();ready();
+ if(projectId&&!window.ivyGame){
+  const mounted=startupProfile.span('Linked project including asset waits');
+  mountProject().then(state=>mounted(state),error=>{mounted('failed');reportProject(error)})
+ }
+}

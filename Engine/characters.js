@@ -1,6 +1,7 @@
 'use strict';
 // One schema for placement, map loading, project migration and prefab instances.
 const characterSchema={
+ gridUnit:{team:['Team','A','B'],profile:['AI profile','Player','Hold','Advance'],moves:['Movement points',4,0,64],actions:['Action points',1,0,16],damage:['Attack damage',3,0,1000],speed:['Tiles per second',4,.25,20],climb:['Max height steps',2,0,12]},
  combat:{enabled:['Enabled',true],start:['Attack distance (m)',1.8,.1,50],interval:['Minimum interval (s)',1.5,.1,60],face:['Face target',true],stop:['Stop during attack',true],sight:['Require line of sight',true]},
  attributes:{stamina:['Max stamina',100,1,10000],recovery:['Stamina / second',10,0,1000],healing:['Health / second',0,0,1000],damage:['Outgoing damage ×',1,0,10],taken:['Incoming damage ×',1,0,10]},
  abilities:{enabled:['Enabled',true],capacity:['Max energy',100,1,10000],regen:['Energy / second',10,0,1000]},
@@ -61,4 +62,4 @@ function installCharacter(o,hasWaypoints=false,fresh=false){
  o.useAllWaypoints??=hasWaypoints&&!o.routeIds?.length;
  o.routeIds??=[]
 }
-if(typeof module!=='undefined')module.exports={installCharacter};
+if(typeof module!=='undefined')module.exports={installCharacter,characterSchema};

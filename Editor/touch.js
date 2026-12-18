@@ -142,7 +142,7 @@ window.ivyTouch=(()=>{
    const start=pending.pt;
    if(hypot(pt[0]-start[0],pt[1]-start[1])<7)return;
    const first=pending.e;clearPending();
-   if(!orbitOnly&&(['landscape','foliage','spline'].includes(tool)||nearest(start)))beginLeft(first,start);
+   if(!orbitOnly&&(['landscape','foliage','spline'].includes(tool)||rangeAt(start)||nearest(start)))beginLeft(first,start);
    else if(!parallel)beginOrbit(start);
    else gesture={kind:'touchPan',pt:start}
   }

@@ -11,3 +11,26 @@ label{display:grid;grid-template-columns:115px 1fr 66px;align-items:center;gap:5
 
 #modelInfo{color:#9ad5ca;font-size:12px;margin-bottom:8px;overflow-wrap:anywhere}#clip{width:140px}
 #guide{font-size:12px}#modelInfo{margin-top:8px}
+/* Tactical turn order and live indicators */
+#gridQueue,#gridLabels{position:fixed;pointer-events:none;z-index:2}
+#gridLabels{inset:0;overflow:hidden}
+#gridQueue{top:58px;left:50%;transform:translateX(-50%);display:flex;gap:5px;align-items:center;max-width:95vw;background:#101a26eb;border:1px solid #ffffff24;border-radius:9px;padding:7px 10px;white-space:nowrap;font-size:12px}
+#gridQueue strong{padding-right:8px;color:#ffdf98}
+#gridQueue span{padding:5px 9px;background:#263646;border-radius:4px;overflow:hidden;text-overflow:ellipsis;border-bottom:2px solid var(--team)}
+#gridQueue span:first-of-type{background:#405365;outline:1px solid #ffe19c}
+:is(#gridQueue span,.gridHealth,#gridHud)[data-team=A]{--team:#67c1ff}
+:is(#gridQueue span,.gridHealth,#gridHud)[data-team=B]{--team:#ff886d}
+.gridHealth{position:absolute;width:36px;height:6px;border:1px solid #101722;background:#1c242c;border-radius:3px;box-shadow:0 1px 3px #0008}
+.gridHealth i{display:block;height:100%;background:var(--team);margin:0;border-radius:2px}
+.gridHealth span{position:absolute;left:0;bottom:7px;width:100%;text-align:center;opacity:0;color:#ffdc9a;font:bold 21px system-ui;text-shadow:0 2px 3px #111}
+#gridHud.battle{border-left:4px solid var(--team);gap:7px;bottom:48px}
+#gridHud.battle>div{padding:0 7px}
+#gridHud.battle button{min-height:34px}
+#gridHud.battle button:disabled{opacity:.45}
+#gridHud.battle button:nth-last-child(2){background:#ebcc88;color:#132032;border-color:#eed9a3}
+@media(max-height:560px),(max-width:780px){
+ #gridQueue{top:44px;padding:4px;font-size:10px}
+ #gridQueue span{padding:3px 5px}
+ #gridHud.battle{bottom:5px;flex-wrap:wrap;justify-content:center;gap:4px;padding:5px;font-size:12px;width:max-content;white-space:normal}
+ #gridHud.battle button{padding:4px 8px}
+}

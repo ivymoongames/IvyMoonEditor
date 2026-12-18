@@ -2,23 +2,7 @@
 let seed=8791;
 function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
 const obstacles=[],snowColor=0xc3d8eb,wood=0x623f34;
-const starterFoliage={pine:[],pebble:[],grass:[]};
-function pine(x,z,h,y=ground(x,z)){
- rod([x,y,z],[x,y+h,z],.22,0,0x302738,5);
-
- // Wind-shaped boughs with snow on their upper faces.
- for(let j=0;j<11;j++){
- const y0=y+h*(.16+.069*j),r=h*(.185-.014*j);
- for(let i=0;i<8;i++){
- const a=(i+.41*j)*tau/8,rr=r*(.8+.18*sin(i*7+j*35+x));
- const branch=(angle,d,e)=>[x+cos(angle)*d,y0+e,z+sin(angle)*d];
- const l=branch(a-.54,rr*.76,-.09*h),q=branch(a,rr,-.11*h-.06*cos(a*9)),b=branch(a+.54,rr*.76,-.09*h);
- const top=[x,y0+.132*h,z],mid=branch(a,rr*.75,-.047*h);
- tri(top,l,q,0x122c32);tri(top,q,b,0x1a3540);
- tri(top,l,mid,0x98adbd,.72+.28*cos(a));tri(top,mid,b,0xbbccd7,.73+.27*cos(a))
- }
- }
-}
+const starterFoliage={'Fell Pine.glb':[],'Rime Spruce.glb':[],pebble:[],grass:[]};
 for(let i=0;i<48;i++){
  let a=tau*i/48,x=sin(a)*51,z=cos(a)*51,h=7+random()*15;
  rod([x,-5,z],[x+2,h,z],12,0,0x26374b,7);
@@ -26,7 +10,7 @@ for(let i=0;i<48;i++){
 }
 for(let i=0;i<100;i++){
  const a=random()*tau,r=32+random()*5,x=sin(a)*r,z=cos(a)*r;
- starterFoliage.pine.push([x,z,(3+random()*6)/6,0]);
+ starterFoliage[i%3?'Fell Pine.glb':'Rime Spruce.glb'].push([x,z,(3+random()*6)/6,0]);
 }
 for(let i=0;i<470;i++){
  let x=random()*30-15,z=random()*30-15;if(Math.abs(x)<3&&z>-4&&z<6)continue;
@@ -41,8 +25,10 @@ for(let i=0;i<800;i++){
 const originalLand=new Float32Array(vertices);
 const land=batch(),snow=Array.from({length:2500},()=>[random()*26,random()*13,random()*26]);
 function weather(t,x,z){
- let arr=[];for(let i=0;i<(atmosphere?.snow||0);i++){
- let a=snow[i];arr.push((a[0]+t*.45-x+260)%26-13+x,(a[1]-t*(.9+i%5*.19)%13+13)%13,(a[2]-z+260)%26-13+z,1.25,1.4,1.5)
+ const amount=(atmosphere?.snow||0)*climate.flakes;
+ const sx=climate.driftX%26,sz=climate.driftZ%26;
+ let arr=[];for(let i=0;i<amount;i++){
+ let a=snow[i];arr.push((a[0]+sx-x+260)%26-13+x,(a[1]-t*(.9+i%5*.19)%13+13)%13,(a[2]+sz-z+260)%26-13+z,1.25,1.4,1.5)
  }return arr
 }
 const terrainEnd=obstacles.length;

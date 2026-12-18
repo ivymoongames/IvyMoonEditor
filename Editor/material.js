@@ -1,12 +1,60 @@
 'use strict';
+// Install here so existing project launchers also get the diagnostics menu.
+const diagnosticViews=[
+ ['Lighting only','Neutral grey · scene lights and occlusion'],
+ ['Shadows','Directional shadow · black blocked / white visible or disabled'],
+ ['Occlusion','Material and screen AO · white open · screen AO needs perspective and Post Process'],
+ ['World normals','Red X · green Y · blue Z · includes normal and relief maps'],
+ ['Roughness','Black smooth → white rough · effective shading value'],
+ ['Metallic','Black dielectric → white metal'],
+ ['Emission','Before bloom · compressed intensity · includes panels and FX'],
+ ['Mip levels','Estimated color mip · grey unmapped · terrain uses base layer'],
+ ['Overdraw','Geometry layers · dark red 1 → orange 8 → yellow 24+ · includes hidden faces and FX quads'],
+ ['Shadow coverage','Green detail · blue world · red outside · grey disabled or excluded'],
+ ['Contact shadows','Darker = stronger contact · white clear or disabled'],
+ ['Indirect light','Sky fill and local bounce · before receiver color and AO'],
+ ['Reflections','Environment on a white metal surface · uses scene roughness'],
+ ['Probe coverage','Mint and violet show the two active probe volumes · dark outside or blocked']
+];
+const diagnosticLegend=document.createElement('div');
+diagnosticLegend.id='diagnosticLegend';
+diagnosticLegend.hidden=true;
+$('#view').append(diagnosticLegend);
+const diagnosticGroup=document.createElement('optgroup');
+diagnosticGroup.label='Diagnostics';
+diagnosticViews.forEach(([name,hint],i)=>{
+ const option=new Option(name,String(4+i));
+ option.title=hint;diagnosticGroup.append(option)
+});
+$('#viewStyle').append(diagnosticGroup);
+$('#viewStyle').title='Viewport shading · F3 for performance';
 function setViewStyle(style){
  viewStyle=style;
  $('#viewStyle').value=String(style);
  $('#viewStyle').blur();
- $('#showEdges').disabled=style===3;
+ $('#showEdges').disabled=style>=3;
+ $('#showEdges').classList.toggle('on',showEdges&&style<3);
+ $('#showEdges').setAttribute('aria-pressed',String(showEdges&&style<3));
+ const entry=diagnosticViews[style-4];
+ diagnosticLegend.hidden=!entry;
+ diagnosticLegend.replaceChildren();
+ if(entry){
+  const title=document.createElement('strong');
+  title.textContent=entry[0];
+  diagnosticLegend.append(title,entry[1]);
+  if(style===11){
+   ['#2161ff','#0fe6ff','#33db57','#ffd41a','#ff520d','#f51f91'].forEach((color,i)=>{
+    const key=document.createElement('span');
+    key.style.borderColor=color;key.textContent=i===5?'5+':String(i);
+    diagnosticLegend.append(key)
+   })
+  }
+  diagnosticLegend.append(' · F3 stats · 6 lit')
+ }
  revision++
 }
 function toggleEdges(){
+ if(viewStyle>=4)return;
  if(viewStyle===3)setViewStyle(2);
  showEdges=!showEdges;
  $('#showEdges').classList.toggle('on',showEdges);
@@ -89,6 +137,7 @@ $('#matChannel').onchange=()=>{
  drawMaterial();if(resize||matChannel.key==='color')fitTexture()
 };
 $('#matClose').onclick=()=>matDialog.close();
+matDialog.addEventListener('close',()=>{if(matAsset?.finish&&mode==='edit')properties()});
 $('#matUV').onchange=drawMaterial;
 $('#matFit').onclick=()=>fitTexture();
 $('#matActual').onclick=()=>fitTexture(true);
@@ -144,7 +193,7 @@ $('#matFile').onchange=async e=>{
  catch(err){$('#matStatus').textContent=err.message}
 };
 $('#matDefault').onclick=()=>previewMap(matSlot,matChannel,matChannel.original,matChannel.source);
-async function loadProjectMaterials(content,assets=materialAssets.values()){
+async function loadProjectMaterials(content,assets=materialAssets.values(),refreshLibrary=true){
  const entries=Array.from(assets).flatMap(asset=>asset.slots.flatMap(slot=>slot.channels.map(ch=>({slot,ch}))));
  const keep=entries.some(({ch})=>ch.dirty)&&confirm('Keep unsaved material edits? Cancel to load saved maps instead.');
  let folder;
@@ -159,7 +208,7 @@ async function loadProjectMaterials(content,assets=materialAssets.values()){
   }catch(e){if(e.name!=='NotFoundError')toast(ch.file+' / '+e.message)}
   if(content===projectDir&&image!==ch.image)setMaterialMap(slot,ch,image,label,false)
  }
- library()
+ if(refreshLibrary)library()
 }
 $('#matSave').onclick=async()=>{
  const button=$('#matSave'),content=projectDir,ch=matChannel,source=ch.image;
@@ -178,9 +227,38 @@ $('#matSave').onclick=async()=>{
  }catch(e){$('#matStatus').textContent='Save failed. '+e.message}
  finally{if(matChannel===ch)button.disabled=false}
 };
-function materialInspector(o,asset){
+function surfaceControls(el,settings,values,instance,save,locked=false,targets=[settings]){
+ const panel=control(el,'details','');panel.className='surfaceOptions';
+ control(panel,'summary',instance?'Instance effects':'Shared mesh effects');
+ const disabled=locked||mode!=='edit';
+ for(const [key,label] of [['blendMode','Blend'],['opacity','Opacity'],['emissionColor','Emission tint'],['emission','Emission'],['unlit','Unlit']]){
+  const row=control(panel,'label',label),v=values[key]??surfaceDefaults[key];
+  const input=control(row,key==='blendMode'?'select':'input','');
+  if(key==='blendMode'){
+   for(const blend of surfaceBlends)input.add(new Option(blend,blend));
+   input.value=v
+  }else if(typeof v==='boolean'){input.type='checkbox';input.checked=v}
+  else if(typeof v==='string'){input.type='color';input.value=v}
+  else Object.assign(input,{type:'number',min:0,max:key==='opacity'?1:16,step:.05,value:v});
+  input.disabled=disabled;
+  if(instance&&targets.length>1)markMixed(input,targets.map(item=>instanceSurface(item)[key]));
+  input.onchange=()=>{
+   if(input.type==='number'&&!Number.isFinite(input.valueAsNumber)){input.value=settings[key]??v;return}
+   const value=input.type==='checkbox'?input.checked:input.type==='number'?clamp(input.valueAsNumber,0,+input.max):input.value;
+   if(input.type==='number')input.value=value;
+   if(instance)mutate(()=>{for(const target of targets)target[key]=value});
+   else{settings[key]=value;save()}
+  };
+  if(instance&&targets.some(target=>Object.hasOwn(target,key))){
+   const reset=action(row,'↶',()=>mutate(()=>{for(const target of targets)delete target[key]}));
+   reset.title='Inherit '+label.toLowerCase();reset.disabled=disabled
+  }
+ }
+ control(panel,'p',instance?'Overrides affect all mesh slots. Inherited values show slot 1.':'Affects meshes using this finish. Alpha and Additive use base texture alpha.')
+}
+function materialInspector(o,asset,targets=[o],host=null){
  const el=document.createElement('div');
- $('#properties h4').before(el);
+ if(host)host.append(el);else $('#properties h4').before(el);
  const button=document.createElement('button');button.id='openMaterial';
  button.textContent=asset.slots[0].title+' / View material';
  button.onclick=()=>{
@@ -188,15 +266,17 @@ function materialInspector(o,asset){
  if(!slot)return openMaterial(asset);
  const src=materialAssets.get(o.materials[0].asset);openMaterial(src);
  $('#matSlot').value=o.materials[0].index;$('#matSlot').onchange()
-};el.append(button);
+};
+ if(targets.every(item=>materialFor(item)===asset&&equalSetting(item.materials?.[0],o.materials?.[0])))el.append(button);
+ surfaceControls(el,o,instanceSurface(o),true,null,o.locked,targets);
  for(const [key,label] of [['bump','Normal strength'],['relief','Height strength'],['roughness','Roughness scale']]){
   const row=document.createElement('label'),control=document.createElement('input'),value=document.createElement('span');
   row.className='meshSlider';row.append(label,value,control);el.append(row);
   Object.assign(control,{type:'range',min:key==='roughness' ? .1 : 0,max:key==='relief'?4:2,step:.05,value:o[key]??1,disabled:o.locked});
   control.dataset.material=key;
-  value.textContent=Number(control.value).toFixed(2);
+  value.textContent=targets.some(item=>(item[key]??1)!==+control.value)?'Mixed':Number(control.value).toFixed(2);
   let before;
-  control.oninput=()=>{before??=copy(scene);o[key]=+control.value;value.textContent=o[key].toFixed(2);revision++};
+  control.oninput=()=>{before??=copy(scene);for(const target of targets)target[key]=+control.value;value.textContent=o[key].toFixed(2);revision++};
   control.onchange=()=>{if(before)commit(before);before=null}
  }
 }
